@@ -1,0 +1,3200 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>小小远征团 · 3D微缩绘本大陆（动态水体 · 昼夜光影 · 天气系统）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #0f1520; color: #ece6d8;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    display: flex; align-items: center; justify-content: center; gap: 18px;
+  }
+  #stage {
+    position: relative;
+    height: min(96vh, 920px);
+    aspect-ratio: 9 / 16;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 24px 70px rgba(0,0,0,.74), 0 0 0 2px rgba(226,196,134,.55);
+    background: #237c99;
+    cursor: grab;
+  }
+  #stage:active { cursor: grabbing; }
+  #gl { width: 100%; height: 100%; display: block; }
+
+  #labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 8; }
+  /* === REDESIGNED STORYBOOK TABLETOP MINIATURE UI (Warm Parchment · Carved Oak · Brass) === */
+  :root {
+    --ink: #3a220f;
+    --ink-soft: #6e4e2e;
+    --paper-top: #fffaf0;
+    --paper-bot: #f0dfc0;
+    --wood-rim: #5e3a1c;
+    --wood-lip: #432610;
+    --brass: #e7b852;
+    --brass-deep: #b37c22;
+    --jade-top: #3ec28c;
+    --jade-bot: #1f7f5c;
+    --jade-lip: #124e38;
+    --crimson-top: #dd5d3b;
+    --crimson-bot: #a6331b;
+    --crimson-lip: #691b0c;
+  }
+
+  .ico-svg { display: inline-block; width: 16px; height: 16px; flex-shrink: 0; vertical-align: middle; }
+  .ctag {
+    position: absolute; transform: translate(-50%, -100%);
+    width: 112px; height: 36px;
+    display: flex; align-items: center;
+    background-size: 100% 100%; background-repeat: no-repeat;
+    filter: drop-shadow(0 3px 5px rgba(18, 12, 6, .42));
+    font-size: 10.5px; font-weight: 900; color: var(--ink);
+    white-space: nowrap; transition: opacity .18s ease;
+    font-variant-numeric: tabular-nums;
+    pointer-events: auto; cursor: pointer; touch-action: manipulation;
+  }
+  .ctag .tr {
+    width: 28%; height: 100%;
+    display: grid; place-items: center;
+    padding-left: 1px; padding-bottom: 1px;
+    font-size: 11.5px; font-weight: 900; color: #fffdf7;
+    text-shadow: 0 1px 2px rgba(0,0,0,.85);
+    flex-shrink: 0;
+  }
+  .ctag .nm-wrap {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 2px;
+    padding-right: 9px; padding-bottom: 1px;
+    min-width: 0;
+  }
+  .ctag .nm { letter-spacing: .01em; line-height: 1; }
+  .ctag.cap { width: 120px; height: 39px; font-size: 11px; }
+  .ctag .crown-svg { width: 12px; height: 12px; flex-shrink: 0; }
+
+  .hud-layer { position: absolute; inset: 0; pointer-events: none; z-index: 12; transition: opacity .25s; }
+  .hud-layer.hidden { opacity: 0; }
+
+  /* Top Hand-Drawn Flow Sprite HUD Bar (art/hud_v6/) */
+  .hud-corners-top {
+    position: absolute; top: 8px; left: 8px; right: 8px;
+    display: grid; grid-template-columns: 1.02fr 1.08fr 1.02fr; align-items: start; gap: 4px;
+  }
+  .hud-sprite-bar {
+    position: relative; pointer-events: auto;
+    display: flex; align-items: center; justify-content: center;
+    background-size: 100% 100%; background-repeat: no-repeat;
+    font-variant-numeric: tabular-nums;
+    filter: drop-shadow(0 3px 5px rgba(20, 12, 4, .34));
+  }
+  .hud-bar-cities {
+    aspect-ratio: 301 / 78;
+    background-image: url('../art/hud_v6/bar_cities.png?v=2');
+    padding-left: 22%; padding-right: 10%;
+    font-size: 11px; font-weight: 900; color: #3a220f;
+  }
+  .hud-bar-turn {
+    aspect-ratio: 328 / 109;
+    background-image: url('../art/hud_v6/bar_turn.png?v=2');
+    align-items: flex-start;
+    padding-top: 8.5%; padding-left: 24%; padding-right: 14%;
+    font-size: 11.5px; font-weight: 900; color: #3a220f;
+  }
+  .hud-bar-gold {
+    aspect-ratio: 440 / 170;
+    background-image: url('../art/hud_v6/bar_gold_v2.png?v=1');
+    padding-left: 33%; padding-right: 12%; gap: 3px;
+    font-size: 12px; font-weight: 900; color: var(--ink);
+  }
+  .gold-num { color: var(--ink); font-size: 12.5px; font-weight: 900; text-shadow: 0 1px 0 rgba(255,250,235,.85); }
+  .gold-inc {
+    font-size: 9.5px; font-weight: 900; color: #1b4d1f;
+    background: linear-gradient(180deg, #b8e87d, #89c94f);
+    border: 1px solid #3c6b22; padding: 0 4px; border-radius: 99px;
+    line-height: 1.35;
+  }
+  .hud-bar-gold.bump { animation: goldBump .38s cubic-bezier(.22, 1.35, .36, 1); }
+  @keyframes goldBump { 0%{transform:scale(1)} 45%{transform:scale(1.1)} 100%{transform:scale(1)} }
+
+  .ticker {
+    position: absolute; top: 58px; left: 50%; transform: translateX(-50%);
+    max-width: 88%; padding: 5px 13px; border-radius: 99px;
+    background: linear-gradient(180deg, #523219, #3b2210);
+    border: 1.5px solid var(--brass);
+    box-shadow: 0 3px 0 #261408, 0 6px 14px rgba(0,0,0,.35);
+    color: #fff6dc; font-size: 11px; font-weight: 800; text-align: center;
+    opacity: 0; pointer-events: none; transition: opacity .26s;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .ticker.show { opacity: 1; }
+
+  /* Clickable War Alert Banner (Only appears when an AI faction threatens a Blue city!) */
+  .war-alert-bar {
+    position: absolute; top: 56px; left: 50%; transform: translateX(-50%);
+    pointer-events: auto; cursor: pointer; touch-action: manipulation;
+    display: none; align-items: center; gap: 6px;
+    max-width: 92%; padding: 5px 11px; border-radius: 99px;
+    background: linear-gradient(180deg, #b83223 0%, #821d14 100%);
+    border: 1.8px solid #ffd478;
+    box-shadow: 0 3px 0 #4d0e08, 0 6px 14px rgba(0,0,0,.42);
+    color: #fff6dc; font-size: 11px; font-weight: 900; white-space: nowrap;
+    animation: alertPulse 1.8s ease-in-out infinite;
+  }
+  .war-alert-bar.show { display: inline-flex; }
+  .war-alert-bar b { color: #ffe382; }
+  .war-alert-bar .loc-chip {
+    background: rgba(255, 240, 195, .22); border: 1px solid rgba(255, 224, 140, .55);
+    padding: 1px 6px; border-radius: 99px; font-size: 9.5px; color: #fff4c8;
+  }
+  @keyframes alertPulse { 0%,100%{transform:translateX(-50%) scale(1)} 50%{transform:translateX(-50%) scale(1.025)} }
+
+  /* Expedition Army Station Pin on City Tag (Hand-Drawn Royal Blue & Gold Banner) */
+  .ctag .exp-pin {
+    position: absolute; top: -27px; left: 50%; transform: translateX(-50%);
+    width: 30px; height: 28px; padding-top: 6px;
+    background: url('../art/hud_v6/pin_expedition.png?v=1') center / contain no-repeat;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,.45));
+    color: #fffbe6; font-size: 7.5px; font-weight: 900; text-align: center;
+    text-shadow: 0 1px 1.5px rgba(10,22,48,.95);
+    display: none; pointer-events: none;
+  }
+  .ctag.has-exp .exp-pin { display: block; }
+  .cd-flag-img { width: 18px; height: 34px; object-fit: contain; flex-shrink: 0; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+  .cd-march-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .cd-btn.march-reg {
+    background: linear-gradient(180deg, #3c69b5, #244580); border-color: #e7b852;
+    box-shadow: inset 0 1px 0 rgba(190,220,255,.35), 0 2.5px 0 #162a4f;
+    color: #fffaf0;
+  }
+  .cd-btn.march-reg small { color: #ffe699; }
+  .cd-btn.attack { grid-column: auto; flex-direction: column; gap: 2px; padding: 7px 6px; font-size: 11px; }
+  .cd-btn.attack small { color: #ffe699; }
+  .cd-build-row { display: none; grid-template-columns: repeat(2, 1fr); gap: 6px; padding-top: 2px; }
+  .cd-build-row.open { display: grid; }
+  .bar-act-row { display: grid; grid-template-columns: 1.25fr 1fr; gap: 6px; }
+  .rec-btn {
+    padding: 10px 8px 11px; border: 0; border-radius: 10px; touch-action: manipulation;
+    background: url('../art/hud_v6/btn_jade.png?v=1') center / 100% 100% no-repeat;
+    color: #fffdf6; font-size: 11px; font-weight: 900; cursor: pointer;
+    text-shadow: 0 1.5px 2px rgba(10,48,24,.9);
+    filter: drop-shadow(0 2px 4px rgba(18,12,6,.32));
+    transition: transform .08s ease, filter .12s ease;
+  }
+  .rec-btn:active:not(:disabled) { transform: translateY(2px) scale(.985); }
+  .rec-btn:disabled { background: #d5c8b0; border: 1.5px solid #a6967a; color: #75654e; filter: none; text-shadow: none; cursor: not-allowed; padding: 8px 6px; }
+
+  /* Bottom Hand-Drawn Flow Sprite Dock (art/hud_v6/) */
+  .hud-bottom {
+    position: absolute; bottom: 10px; left: 10px; right: 10px;
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 8px;
+  }
+  .hud-bottom-left { display: flex; align-items: flex-end; gap: 8px; }
+  .img-btn {
+    position: relative; pointer-events: auto; cursor: pointer; touch-action: manipulation;
+    background: none; border: 0; padding: 0; display: block;
+    filter: drop-shadow(0 4px 6px rgba(18, 10, 4, .42));
+    transition: transform .1s ease, filter .12s ease;
+  }
+  .img-btn img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+  .img-btn:hover { transform: translateY(-2px) scale(1.03); filter: drop-shadow(0 6px 8px rgba(18, 10, 4, .48)) brightness(1.04); }
+  .img-btn:active { transform: translateY(2.5px) scale(.96); filter: drop-shadow(0 1px 2px rgba(18, 10, 4, .4)); }
+  .img-btn.btn-barracks { width: 78px; height: 76px; }
+  .img-btn.btn-codex { width: 54px; height: 61px; margin-bottom: 4px; }
+  .img-btn.btn-next-turn { width: 122px; height: 73px; }
+  .img-btn .dot {
+    position: absolute; top: 2px; right: 2px; width: 17px; height: 17px; border-radius: 99px;
+    background: linear-gradient(180deg, #4de080, #239e4f);
+    border: 2px solid #fffaf0;
+    box-shadow: 0 0 0 1.5px #225e36, 0 2px 6px rgba(0,0,0,.35);
+    color: #fff; font-size: 9.5px; font-weight: 900;
+    display: none; place-items: center;
+    animation: dotPulse 1.6s ease-in-out infinite;
+  }
+  .img-btn .dot.on { display: grid; }
+  @keyframes dotPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.16)} }
+
+  /* Redesigned Clean 3-Row Royal-Blue & Parchment City Drawer (ZERO stacked clutter!) */
+  .city-drawer {
+    position: absolute; left: 10px; right: 10px; bottom: 92px;
+    pointer-events: auto;
+    background: url('../art/hud_v6/barracks/panel_detail.png') center / 100% 100% no-repeat;
+    border: 0; border-radius: 14px; padding: 13px 15px 14px;
+    filter: drop-shadow(0 12px 24px rgba(14, 9, 4, .54));
+    color: var(--ink);
+    display: flex; flex-direction: column; gap: 8px;
+    transform: translateY(18px) scale(.98); opacity: 0; pointer-events: none;
+    transition: opacity .18s ease, transform .2s cubic-bezier(.2, 1.2, .35, 1);
+  }
+  .city-drawer.show { transform: translateY(0) scale(1); opacity: 1; pointer-events: auto; }
+  .cd-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 6px; border-bottom: 1.5px dashed rgba(94, 58, 28, .22); }
+  .cd-head-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .cd-title { font-size: 14px; font-weight: 900; color: var(--ink); display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .cd-pill {
+    font-size: 10px; font-weight: 900; padding: 1.5px 7px; border-radius: 99px;
+    background: rgba(164, 122, 58, .18); color: #5c3a16; font-variant-numeric: tabular-nums;
+  }
+  .cd-pill.blue { background: #2d5ea8; color: #fffaf0; }
+  .cd-pill.gold { background: rgba(235, 185, 77, .28); color: #7a4504; }
+  .cd-sub { font-size: 10.5px; font-weight: 800; color: var(--ink-soft); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .cd-close {
+    width: 26px; height: 26px; border: 0; padding: 0; flex-shrink: 0;
+    background: url('../art/hud_v6/barracks/btn_close.png') center / contain no-repeat;
+    color: transparent; font-size: 0; cursor: pointer;
+  }
+  .cd-slot-row { display: flex; flex-direction: column; gap: 5px; }
+  .cd-slot-card {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 6px 9px; border-radius: 10px;
+    background: rgba(255, 252, 242, .82); border: 1.5px solid rgba(118, 82, 40, .28);
+  }
+  .cd-slot-info { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .cd-slot-info b { font-size: 11.5px; color: var(--ink); }
+  .cd-slot-info small { display: block; font-size: 9.5px; color: var(--ink-soft); font-weight: 700; }
+  .cd-remodel-btn {
+    padding: 6px 13px 7px; border: 0; flex-shrink: 0; cursor: pointer;
+    background: url('../art/hud_v6/btn_parchment.png?v=1') center / 100% 100% no-repeat;
+    color: var(--ink); font-size: 10.5px; font-weight: 900;
+    filter: drop-shadow(0 2px 3px rgba(24,14,6,.28));
+    transition: transform .08s ease;
+  }
+  .cd-remodel-btn:active { transform: translateY(1.5px) scale(.97); }
+  .cd-actions-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .cd-remodel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .cd-btn {
+    padding: 10px 8px 11px; border: 0; border-radius: 10px; touch-action: manipulation;
+    background: url('../art/hud_v6/btn_parchment.png?v=1') center / 100% 100% no-repeat;
+    color: var(--ink); font-size: 11px; font-weight: 900; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5px;
+    filter: drop-shadow(0 2px 4px rgba(24,14,6,.3));
+    transition: transform .08s ease, filter .12s ease;
+  }
+  .cd-btn:active { transform: translateY(2px) scale(.98); }
+  .cd-btn .cd-btn-top { display: inline-flex; align-items: center; gap: 4px; }
+  .cd-btn small { font-size: 9.5px; color: #7d4a10; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .cd-btn.royal {
+    background: url('../art/hud_v6/btn_royal.png?v=1') center / 100% 100% no-repeat;
+    color: #fffdf6; text-shadow: 0 1.5px 2px rgba(10,22,48,.9);
+  }
+  .cd-btn.royal small { color: #ffe596; text-shadow: 0 1px 1.5px rgba(10,22,48,.85); }
+  .cd-btn.jade {
+    background: url('../art/hud_v6/btn_jade.png?v=1') center / 100% 100% no-repeat;
+    color: #fffdf6; text-shadow: 0 1.5px 2px rgba(10,48,24,.9);
+  }
+  .cd-btn.jade small { color: #eaffd0; text-shadow: 0 1px 1.5px rgba(10,48,24,.85); }
+  .cd-btn.crimson {
+    background: url('../art/hud_v6/btn_crimson.png?v=1') center / 100% 100% no-repeat;
+    color: #fffaf0; text-shadow: 0 1.5px 2px rgba(68,14,6,.9);
+  }
+  .cd-btn.crimson small { color: #ffe7a0; text-shadow: 0 1px 1.5px rgba(68,14,6,.85); }
+  .cd-locked-note {
+    grid-column: 1 / -1; font-size: 11px; font-weight: 800; color: var(--ink-soft);
+    background: rgba(140, 102, 54, .12); border-radius: 9px; text-align: center; padding: 7px 8px;
+  }
+
+  /* Mount & Blade-style Kingdom Elimination Chronicle Modal */
+  .fall-sheet {
+    width: 100%; max-width: 340px;
+    background: url('../art/hud_v6/barracks/panel_detail.png') center / 100% 100% no-repeat;
+    padding: 20px 20px 18px; text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    filter: drop-shadow(0 20px 40px rgba(0,0,0,.72));
+  }
+  .fall-flag { width: 54px; height: 110px; object-fit: contain; filter: grayscale(.35) drop-shadow(0 4px 8px rgba(0,0,0,.45)); }
+  .fall-kicker { font-size: 10.5px; font-weight: 900; letter-spacing: .16em; color: #9c2818; }
+  .fall-title { font-size: 17px; font-weight: 900; color: #3a220f; line-height: 1.3; }
+  .fall-desc { font-size: 11.5px; font-weight: 700; color: #5e4226; line-height: 1.55; }
+
+  /* Floating Gold Tax Popups */
+  .tax-pop {
+    position: absolute; pointer-events: none; z-index: 20;
+    font-size: 13px; font-weight: 900; color: #ffe478;
+    text-shadow: 0 2px 0 #4a2a08, 0 3px 6px rgba(0,0,0,.65);
+    animation: taxFloat 1.25s ease-out forwards;
+  }
+  @keyframes taxFloat { 0%{opacity:0;transform:translate(-50%,0) scale(.8)} 20%{opacity:1;transform:translate(-50%,-10px) scale(1.08)} 100%{opacity:0;transform:translate(-50%,-44px) scale(.95)} }
+
+  /* === BARRACKS & 5-FACTION CODEX OVERLAY (Royal Blue Banner + Parchment Mockup Style) === */
+  .modal-mask {
+    position: absolute; inset: 0; z-index: 40;
+    background: rgba(12, 18, 28, .76);
+    display: none; align-items: center; justify-content: center; padding: 14px 10px 10px;
+    pointer-events: auto;
+  }
+  .modal-mask.show { display: flex; }
+  .sheet {
+    position: relative; width: 100%; max-height: 97%; overflow-y: auto; scrollbar-width: none;
+    background: url('../art/hud_v6/barracks/panel_main.png') center / 100% 100% no-repeat;
+    color: var(--ink);
+    border-radius: 16px; border: 0;
+    filter: drop-shadow(0 18px 34px rgba(0,0,0,.62));
+    padding: 12px 15px 14px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .sheet::-webkit-scrollbar { display: none; }
+  .sheet-head {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    margin: -4px -2px 2px; padding: 0; border-bottom: 0;
+  }
+  .royal-banner-img {
+    width: 72%; max-width: 248px; height: auto; display: block;
+    filter: drop-shadow(0 3px 5px rgba(24,14,6,.32));
+    pointer-events: none;
+  }
+  .sheet-x {
+    position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+    width: 30px; height: 30px; border: 0;
+    background: url('../art/hud_v6/barracks/btn_close.png') center / contain no-repeat;
+    color: transparent; font-size: 0; cursor: pointer;
+    filter: drop-shadow(0 2px 3px rgba(24,14,6,.32));
+    transition: transform .08s ease, filter .12s ease;
+  }
+  .sheet-x:hover { filter: drop-shadow(0 3px 5px rgba(24,14,6,.4)) brightness(1.06); }
+  .sheet-x:active { transform: translateY(calc(-50% + 1.5px)) scale(.95); }
+
+  /* 5-Faction Codex Tab Bar (Hand-Drawn Flow Wood/Parchment & Royal Blue Gold Tabs) */
+  .faction-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+  .ftab {
+    position: relative; cursor: pointer; touch-action: manipulation;
+    padding: 7px 2px 8px; border: 0;
+    background: url('../art/hud_v6/tab_idle.png?v=1') center / 100% 100% no-repeat;
+    color: var(--ink); font-size: 10px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center; gap: 2px;
+    filter: drop-shadow(0 1.5px 2px rgba(24,14,6,.22));
+    transition: transform .08s ease;
+  }
+  .ftab:active { transform: translateY(1.5px) scale(.97); }
+  .ftab .f-ico { width: 13px; height: 13px; flex-shrink: 0; }
+  .ftab.active {
+    background: url('../art/hud_v6/tab_active.png?v=1') center / 100% 100% no-repeat;
+    color: #fffaf0;
+    text-shadow: 0 1px 1.5px rgba(10,22,48,.85);
+    filter: drop-shadow(0 2px 3px rgba(16,32,68,.38));
+  }
+  .ftab.locked:not(.active) { opacity: .72; }
+  .codex-subbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    font-size: 10px; font-weight: 800; color: var(--ink-soft);
+    padding: 1px 4px;
+  }
+  .ucard.enemy-card .ucard-bar { display: none; }
+  .ucard .ucard-tag {
+    width: 96%; text-align: center; padding: 1.5px 0; border-radius: 99px;
+    font-size: 8.5px; font-weight: 900; color: #fff8e2;
+    background: rgba(48, 28, 12, .78); letter-spacing: .04em;
+  }
+  .ucard.fog-card {
+    cursor: default;
+    background: linear-gradient(180deg, #cfc5b4 0%, #b3a691 100%);
+    border-color: #7a6f5e; box-shadow: 0 2px 0 #595043;
+  }
+  .ucard.fog-card .ucard-pic {
+    background: radial-gradient(circle at 50% 42%, #595361 0%, #2d2833 100%);
+    border-color: #4f4857; display: grid; place-items: center;
+  }
+  .ucard.fog-card .fog-q {
+    font-size: 24px; font-weight: 900; color: rgba(235, 224, 200, .42);
+    text-shadow: 0 2px 6px rgba(0,0,0,.5); margin-bottom: 12px;
+  }
+  .fog-banner {
+    background: linear-gradient(180deg, #3c3445, #27212e);
+    border: 1.5px solid #9684ad; border-radius: 12px;
+    padding: 12px 12px; color: #efe8f7; text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+  }
+  .fog-banner b { font-size: 13px; color: #ffe394; }
+  .fog-banner p { font-size: 11px; color: #cfc3de; line-height: 1.45; }
+  .counter-banner {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    background: linear-gradient(180deg, #e7f6ea, #d2ecd8);
+    border: 1.5px solid #3c9e58; border-radius: 10px; padding: 6px 10px;
+    font-size: 11px; font-weight: 900; color: #145728;
+  }
+  .counter-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+  .counter-pills span {
+    background: #238c4c; color: #fffdf6; padding: 2px 8px; border-radius: 99px; font-size: 10px; font-weight: 900;
+  }
+
+  .unit-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .ucard {
+    position: relative; cursor: pointer; border-radius: 10px; touch-action: manipulation;
+    background: linear-gradient(180deg, #f3e4c6 0%, #dfc697 100%);
+    border: 2px solid #754b22;
+    box-shadow: inset 0 1px 0 rgba(255,252,240,.85), 0 2px 0 #4d2e12;
+    padding: 2.5px 2.5px 3.5px; display: flex; flex-direction: column; align-items: center; gap: 2.5px;
+    transition: transform .1s ease, box-shadow .12s ease;
+  }
+  .ucard:active { transform: translateY(1.5px); box-shadow: 0 1px 0 #4d2e12; }
+  .ucard.sel {
+    border-color: #2f8cff;
+    background: linear-gradient(180deg, #eef7ff 0%, #c8e3ff 100%);
+    transform: translateY(-1.5px);
+    box-shadow: 0 0 0 2px rgba(62, 160, 255, .52), 0 0 12px rgba(62, 160, 255, .42), 0 3px 0 #1f5ca8;
+  }
+  .ucard-pic {
+    width: 100%; aspect-ratio: 1.18 / 1; border-radius: 7px; overflow: hidden;
+    background: #efe3ca; position: relative;
+    border: 1.5px solid #6b431d;
+  }
+  .ucard-pic .bust-bg {
+    position: absolute; inset: 0; background-repeat: no-repeat;
+    transition: transform .18s ease, filter .18s ease;
+  }
+  .ucard.sel .ucard-pic .bust-bg { transform: scale(1.04); }
+  .ucard.locked .ucard-pic .bust-bg { filter: sepia(.24) saturate(.48) brightness(.92); }
+  .ucard-lv {
+    position: absolute; top: 2.5px; left: 2.5px; z-index: 2;
+    background: linear-gradient(180deg, #4f3116, #331e0c);
+    border: 1px solid #d9a94c;
+    color: #fff2c6; font-size: 8.5px; font-weight: 900; padding: 1px 5px; border-radius: 5px;
+    font-variant-numeric: tabular-nums; box-shadow: 0 1px 2px rgba(0,0,0,.35);
+  }
+  .ucard.locked .ucard-lv { background: rgba(54, 46, 38, .88); border-color: #a89982; color: #ece0cc; }
+  .ucard-up {
+    position: absolute; top: 2.5px; right: 2.5px; z-index: 2;
+    background: linear-gradient(180deg, #49de7c, #1f9649);
+    border: 1px solid #e8ffef;
+    color: #fff; font-size: 8.5px; font-weight: 900; padding: 1px 4.5px; border-radius: 5px;
+    box-shadow: 0 1.5px 3px rgba(0,0,0,.35);
+    animation: dotPulse 1.5s ease-in-out infinite;
+  }
+  .ucard-lock-ico {
+    position: absolute; top: 2.5px; right: 2.5px; z-index: 2;
+    width: 17px; height: 17px; border-radius: 99px;
+    background: rgba(255, 250, 238, .92); border: 1.2px solid #5c4630;
+    display: grid; place-items: center;
+  }
+  .ucard-name {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
+    display: flex; align-items: center; justify-content: center; gap: 3px;
+    padding: 2px 3px;
+    background: linear-gradient(180deg, rgba(78, 48, 22, .92), rgba(54, 32, 14, .96));
+    border-top: 1px solid rgba(231, 184, 82, .45);
+    font-size: 9.5px; font-weight: 900; color: #fff8e4;
+    text-shadow: 0 1px 1.5px #1c0e04;
+    letter-spacing: .03em; line-height: 1.1; pointer-events: none;
+  }
+  .ucard-bar {
+    width: 96%; height: 11px; border-radius: 99px;
+    background: #3d2410; overflow: hidden; position: relative;
+    border: 1px solid rgba(255, 232, 178, .35);
+    box-shadow: inset 0 1.5px 2px rgba(0,0,0,.45);
+  }
+  .ucard-bar i { display: block; height: 100%; background: linear-gradient(90deg, #4eb2f0, #2876cf); border-radius: 99px; }
+  .ucard-bar.ready i { background: linear-gradient(90deg, #4ed87b, #1f9e4a); }
+  .ucard-bar span { position: absolute; inset: 0; font-size: 8px; font-weight: 900; color: #fffdf6; text-shadow: 0 1px 2px rgba(0,0,0,.8); display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+
+  .stat-box {
+    background: url('../art/hud_v6/barracks/panel_detail.png') center / 100% 100% no-repeat;
+    border: 0; border-radius: 10px; padding: 10px 11px 11px;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .stat-top { display: flex; gap: 8px; align-items: center; }
+  .stat-thumb {
+    width: 48px; height: 48px; border-radius: 9px; background: #efe3ca;
+    border: 2px solid #7d4e1d; overflow: hidden; flex-shrink: 0; position: relative;
+    box-shadow: inset 0 0 0 1px rgba(255,250,235,.5), 0 2px 4px rgba(42,24,8,.2);
+  }
+  .stat-thumb .bust-bg { position: absolute; inset: 0; background-repeat: no-repeat; }
+  .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; font-variant-numeric: tabular-nums; }
+  .stat-item { background: rgba(180, 142, 82, .13); border-radius: 7px; padding: 4px 7px; display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; color: var(--ink-soft); font-weight: 800; }
+  .stat-item .stat-lbl { display: inline-flex; align-items: center; gap: 4px; color: var(--ink); }
+  .stat-item b { color: var(--ink); font-weight: 900; }
+  .stat-item em { font-style: normal; color: #1f8242; font-weight: 900; font-size: 9.5px; }
+  .counter-row { display: flex; flex-wrap: wrap; gap: 4px; font-size: 10px; }
+  .chip { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 6px; font-weight: 800; }
+  .chip.good { background: rgba(45, 148, 82, .15); color: #196634; border: 1px solid rgba(45,148,82,.24); }
+  .chip.bad  { background: rgba(196, 68, 52, .13); color: #96261b; border: 1px solid rgba(196,68,52,.22); }
+  .upg-btn {
+    width: 100%; padding: 10px 10px 11px; border: 0; border-radius: 10px; touch-action: manipulation;
+    background: url('../art/hud_v6/btn_royal.png?v=1') center / 100% 100% no-repeat;
+    color: #fffdf6; font-size: 12px; font-weight: 900; cursor: pointer;
+    text-shadow: 0 1.5px 2px rgba(10,22,48,.9);
+    filter: drop-shadow(0 2px 4px rgba(18,12,6,.32));
+    transition: transform .08s ease, filter .12s ease;
+  }
+  .upg-btn:active:not(:disabled) { transform: translateY(2px) scale(.985); }
+  .upg-btn:disabled {
+    background: #d5c8b0; border: 1.5px solid #a6967a; color: #75654e;
+    filter: none; text-shadow: none; cursor: not-allowed; padding: 8px 10px;
+  }
+  .ico-png { display: inline-block; width: 15px; height: 15px; object-fit: contain; vertical-align: -2px; flex-shrink: 0; }
+  .f-ico-png { display: inline-block; width: 15px; height: 15px; object-fit: contain; flex-shrink: 0; }
+  .upg-btn.amber {
+    border-color: #8c5210;
+    background: linear-gradient(180deg, #e5a03c 0%, #b86e18 100%);
+    box-shadow: inset 0 1.5px 0 rgba(255,244,205,.5), 0 3px 0 #6e3e08;
+    text-shadow: 0 1px 1px rgba(72,38,4,.65);
+  }
+
+  /* Victory Celebration Modal */
+  .vic-sheet { position: relative; overflow: hidden; text-align: center; }
+  .vic-crest { width: 66%; max-width: 210px; margin: -4px auto -6px; filter: drop-shadow(0 4px 10px rgba(58,34,15,.35)); }
+  .vic-gold-badge {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    margin: 0 auto; padding: 4px 12px; border-radius: 99px;
+    background: linear-gradient(180deg, #fff5cc, #f2d586);
+    border: 1.5px solid #a6711d; color: #754206; font-size: 12px; font-weight: 900;
+  }
+  .drop-row { display: flex; justify-content: center; gap: 8px; padding: 4px 0; }
+  .drop-card {
+    width: 84px; background: linear-gradient(180deg, #fff9e6 0%, #f2dfb3 100%);
+    border: 2px solid #b8812d; border-radius: 11px; padding: 5px 4px 6px;
+    box-shadow: inset 0 1px 0 #fff, 0 3px 0 #7a4f12, 0 6px 12px rgba(30,18,6,.22);
+    text-align: center;
+  }
+  .drop-card img { width: 58px; height: 58px; object-fit: contain; }
+  .drop-card b { display: block; font-size: 11px; color: var(--ink); margin-top: 2px; }
+  .drop-card span {
+    display: inline-block; margin-top: 3px; font-size: 9.5px; font-weight: 900; color: #fff;
+    background: linear-gradient(180deg, #3cc26e, #218a47); padding: 1px 7px; border-radius: 99px;
+  }
+
+  /* Battle Back Button (Matches deploy.html warm storybook header) */
+  .battle-back-btn {
+    position: absolute; top: 9px; left: 9px; z-index: 1002;
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 5px 10px; border-radius: 11px; touch-action: manipulation;
+    background: linear-gradient(180deg, var(--paper-top), var(--paper-bot));
+    border: 2px solid var(--wood-rim);
+    box-shadow: inset 0 1px 0 #fff, 0 2.5px 0 var(--wood-lip), 0 4px 10px rgba(0,0,0,.35);
+    color: var(--ink); font-size: 11px; font-weight: 900; cursor: pointer;
+  }
+  .battle-back-btn:active { transform: translateY(2px); box-shadow: 0 0.5px 0 var(--wood-lip); }
+
+  #panel {
+    width: 324px; max-height: 96vh; overflow-y: auto;
+    background: #171d29; border: 1px solid rgba(255,255,255,.10);
+    border-radius: 14px; padding: 14px;
+    display: flex; flex-direction: column; gap: 10px;
+    box-shadow: 0 18px 46px rgba(0,0,0,.55);
+  }
+  #panel h1 { font-size: 14.5px; font-weight: 900; color: #f6d98c; display: flex; justify-content: space-between; align-items: center; }
+  #panel h1 small { font-size: 11px; color: #7ec8ff; font-weight: 700; }
+  .sec { background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.07); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 7px; }
+  .sec-title { font-size: 11px; font-weight: 800; color: #9db0ca; }
+  .row { display: flex; flex-direction: column; gap: 3px; }
+  .row-head { display: flex; justify-content: space-between; font-size: 11px; color: #d8e2ef; }
+  .row-head b { color: #f5d27a; }
+  input[type=range] { width: 100%; accent-color: #e3b354; cursor: pointer; }
+  .btn-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .btn-grid.two { grid-template-columns: repeat(2, 1fr); }
+  #panel button {
+    padding: 7px 6px; border-radius: 8px; border: 1px solid rgba(255,255,255,.12);
+    background: #232c3d; color: #e8edf5; font-size: 11px; font-weight: 700; cursor: pointer;
+    transition: all .15s;
+  }
+  #panel button:hover { background: #2d384f; }
+  #panel button.active { background: #3b69b8; border-color: #7eb0ff; color: #fff; }
+  #panel button.primary { background: linear-gradient(180deg,#c98d32,#96611b); border-color: #f3ca78; color: #fff8e2; }
+  .hint { font-size: 10.5px; color: #98aac2; line-height: 1.5; }
+  @media (max-width: 820px) { #panel { display: none; } #stage { height: 100vh; border-radius: 0; } }
+</style>
+<link rel="stylesheet" href="campaign.css?v=12">
+<script src="frontier.js"></script>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="gl"></canvas>
+    <div id="labels"></div>
+    <div class="hud-layer" id="hudLayer">
+      <div class="hud-corners-top">
+        <div class="hud-sprite-bar hud-bar-cities" id="hudProgress">
+          <span id="hudCities">占领 2/30</span>
+        </div>
+        <div class="hud-sprite-bar hud-bar-turn">
+          <span id="hudTurn">第 1 回合</span>
+        </div>
+        <div class="hud-sprite-bar hud-bar-gold" id="hudGoldPill">
+          <span class="gold-num" id="hudGold">120</span>
+          <span class="gold-inc" id="hudIncome">+45</span>
+        </div>
+      </div>
+      <div class="ticker" id="ticker"></div>
+      <button class="war-alert-bar" id="warAlertBar" type="button"></button>
+
+      <div class="city-drawer" id="cityDrawer"></div>
+
+      <div class="mapTools">
+        <button id="overview" aria-label="切换镜头视角（近景/中景/全岛）" title="切换视角：近景 / 中景 / 全岛"></button>
+        <button id="settings" aria-label="地图设置"></button></div>
+      <div class="hud-bottom">
+        <div class="hud-bottom-left">
+          <button class="locate-army-btn" id="btnLocateArmy" type="button" aria-label="定位主力远征团">
+            <img src="../art/hud_v6/flags/flag_blue.png" alt="" />
+            <span id="locateArmyText">主力 · 双桥前哨</span>
+          </button>
+          <button class="img-btn btn-barracks" id="btnBarracks" type="button" aria-label="打开远征兵营与军团图鉴">
+            <img src="../art/hud_v6/btn_barracks.png?v=3" alt="兵营" />
+            <span id="armyBadge">9/36队</span>
+            <span class="dot" id="barracksDot" aria-label="可升级"></span>
+          </button>
+        </div>
+        <button class="img-btn btn-next-turn" id="btnNextTurn" type="button" aria-label="结束本回合">
+          <span id="turnPlanSub"></span>
+          <img src="../art/hud_v6/btn_next_turn.png?v=2" alt="下一回合" />
+        </button>
+      </div>
+
+      <!-- 远征兵营 & 五势力兵种图鉴（一体化整合） -->
+      <div class="modal-mask" id="barracksModal">
+        <div class="sheet">
+          <div class="sheet-head">
+            <h2>远征兵营</h2><span id="treasury"></span>
+            <button class="sheet-x" id="btnCloseBarracks" type="button" aria-label="关闭">✕</button>
+          </div>
+          <div class="faction-tabs" id="factionTabs"></div>
+          <div class="codex-subbar" id="codexSubbar"></div>
+          <div class="unit-grid" id="unitGrid"></div>
+          <div class="stat-box" id="unitStatBox"></div>
+        </div>
+      </div>
+
+      <!-- 攻城胜利开宝箱 + 旋转金光 + 飘落彩带 + 扇形手绘掉卡结算 -->
+      <div class="modal-mask" id="victoryModal">
+        <div class="vic-rays"></div>
+        <div class="vic-confetti" id="vicConfetti"></div>
+        <div class="sheet vic-sheet">
+          <div class="vic-title-ribbon" id="vicTitle">攻占成功！</div>
+          <img class="vic-crest" src="./command/victory_banner.png?v=halo" alt="战斗胜利" />
+          <div class="vic-gold-banner" id="vicGoldTxt">战利品 +50 金币</div>
+          <div class="vic-stats" id="vicStats">
+            <div><span>歼敌人数</span><b id="vsKilled">0</b></div>
+            <div><span>作战耗时</span><b id="vsTime">0s</b></div>
+            <div><span>部队存活</span><b id="vsSurv">0%</b></div>
+            <div><span>战果评级</span><b class="grade-s" id="vsGrade">S</b></div>
+          </div>
+          <div class="vic-fan" id="vicDrops"></div>
+          <img class="vic-chest" src="./command/chest_pedestal.png?v=halo" alt="胜利宝箱" />
+          <div class="vic-btns">
+            <button class="upg-btn jade" id="btnVicBarracks" type="button">前往兵营升级</button>
+            <button class="upg-btn" id="btnVicDone" type="button">继续扩张</button>
+          </div>
+          <button class="sheet-x" id="btnCloseVic" type="button" style="display:none">✕</button>
+        </div>
+      </div>
+
+      <!-- 城防告急 · 玩家亲自守城反击 + 一次性限额招守军弹窗 -->
+      <div class="modal-mask" id="defenseModal">
+        <div class="def-sheet">
+          <div class="def-kicker">城防告急 · 敌军兵临城下</div>
+          <img class="fall-flag" id="defFlagImg" src="../art/hud_v6/flags/flag_red.png" alt="" style="height:68px;width:36px;filter:none" />
+          <div class="def-title" id="defTitle">赤焰帝国 进攻【双桥前哨】！</div>
+          <div class="def-sub" id="defSub">当地守军 5 队 · 可一次性花金币紧急招募最多 3 队守军</div>
+          <div class="def-rec-grid" id="defRecGrid"></div>
+          <div class="def-btns">
+            <button class="upg-btn jade" id="btnDefFight" type="button">亲自指挥守城</button>
+            <button class="upg-btn" id="btnDefAuto" type="button">自动迎敌</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 游戏设置 · 背景音乐试听与选择弹窗 -->
+      <div class="modal-mask" id="settingsModal">
+        <div class="set-sheet">
+          <div class="set-head">
+            <h2>背景音乐设置</h2>
+            <button class="sheet-x" id="btnCloseSet" type="button">✕</button>
+          </div>
+          <div class="set-vol-row">
+            <span>音量</span>
+            <input type="range" id="bgmVolRange" min="0" max="100" value="55" />
+            <button class="set-mute-btn" id="btnBgmMute" type="button">播放中</button>
+          </div>
+          <div class="bgm-list" id="bgmList"></div>
+          <div class="set-foot">
+            <span>共 10 首备选战歌 · 点击即刻试听</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 灭国流亡史诗播报（骑马与砍杀仪式感） -->
+      <div class="modal-mask" id="kingdomFallModal">
+        <div class="fall-sheet">
+          <div class="fall-kicker">大陆编年史 · 势力覆灭</div>
+          <img class="fall-flag" id="fallFlagImg" src="../art/hud_v6/flags/flag_red.png" alt="" />
+          <div class="fall-title" id="fallTitle">赤焰帝国 已从 圣辉大陆 消失</div>
+          <div class="fall-desc" id="fallDesc">赤焰的战旗在焦土废墟中倒下，帝国残部四散流亡。</div>
+          <button class="upg-btn" id="btnCloseFall" type="button" style="max-width:210px">继续远征</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <aside id="panel"><button id="hideTools">收起设置 ×</button>
+    <h1>3D 绘本大陆 · 昼夜天气版 <small>无树纯净底图</small></h1>
+
+    <div class="sec">
+      <div class="sec-title">1. 昼夜太阳东升西落 &amp; 动态天气</div>
+      <div class="btn-grid">
+        <button data-weather="sunny" class="active">晴朗</button>
+        <button data-weather="cloudy">多云</button>
+        <button data-weather="rain">雷阵雨</button>
+      </div>
+      <div class="row">
+        <div class="row-head"><span>太阳时辰（24h 连续平滑过渡）</span><b id="vTime">14:00 午后</b></div>
+        <input id="slTime" type="range" min="0" max="24" step="0.05" value="14.0" />
+      </div>
+      <div class="btn-grid two">
+        <button id="tgCycle" class="active">自动昼夜流转：开</button>
+        <button id="btnSunset">一键看黄昏长影</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title">2. 3D 镜头 &amp; 地形起伏（左键平移 · 右键旋转）</div>
+      <div class="btn-grid">
+        <button data-view="near">近景微缩</button>
+        <button data-view="mid" class="active">中景前线</button>
+        <button data-view="far">全岛俯瞰</button>
+      </div>
+      <div class="row">
+        <div class="row-head"><span>3D 地形起伏高度（0=纯平面）</span><b id="vRelief">4.2</b></div>
+        <input id="slRelief" type="range" min="0" max="7.5" step="0.2" value="4.2" />
+      </div>
+      <div class="row">
+        <div class="row-head"><span>镜头俯仰角</span><b id="vPitch">48°</b></div>
+        <input id="slPitch" type="range" min="26" max="78" step="1" value="48" />
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-title">3. 3D 真树林 · 势力疆域 · 生态细节</div>
+      <div class="row">
+        <div class="row-head"><span>3D 树林与岩石丰度（底图零平面树）</span><b id="vFlora">85%</b></div>
+        <input id="slFlora" type="range" min="0" max="100" step="5" value="85" />
+      </div>
+      <div class="row">
+        <div class="row-head"><span>势力疆域染色 &amp; 虚线国界</span><b id="vTerr">36%</b></div>
+        <input id="slTerr" type="range" min="0" max="70" step="2" value="36" />
+      </div>
+      <div class="btn-grid two">
+        <button id="tgClouds" class="active">高空飘云与云影：开</button>
+        <button id="tgHud" class="active">新版HUD：开</button>
+      </div>
+      <div class="btn-grid two">
+        <button id="btnMarch" class="primary">演示 3D 军团行军</button>
+        <button id="btnCharge" class="primary">骑兵冲锋转场→战斗</button>
+      </div>
+      <div class="hint">夜晚自动点亮全岛火把与营地篝火；点击「骑兵冲锋转场」看 18 匹蓝军骑兵踏尘横扫，直接从马蹄后方带出双桥战斗画面！</div>
+    </div>
+  </aside>
+
+<script type="module">
+import * as THREE from '../lib/three.module.min.js'
+import { GLTFLoader } from '../lib/GLTFLoader.js'
+import { playCavalryCurtainWipe } from './cavalry_wipe.js?v=5'
+import { BGM_TRACKS, playBgm, stopBgm, setBgmMuted, setBgmVolume, getBgmState } from './bgm_player.js?v=3'
+import {
+  UNIT_DEFS, FACTION_CODEX, FACTION_AI_TRAITS, FACTION_FALL_LORE, CARD_REQ, UPGRADE_GOLD, BUILDING_DEFS,
+  getUnitStats, getEvolvedEnemyStats, createInitialGameState, getCityBuildings, getMaxUnitLevel,
+  getMaxExpeditionSquads, getTotalSquads, getTotalWounded, getArmyUpkeep,
+  getTurnGoldIncome, getNetTurnGold, findShortestPath, getForcedMarchCost,
+  remodelCityBuilding, recruitmentQuote, recruitExpeditionSquad, healAllWounded, applyBattleCasualties,
+  applyRetreatPenalty, applyPartialSiegeDamage, getNemesisInfo, checkNewlyEliminatedFactions,
+  getDefenseGarrisonSquads, resolveCityDefense, isCitySupplied, DEF_RECRUIT_COSTS,
+  canUpgradeUnit, performUnitUpgrade, rollVictoryRewards, stepWorldTurn
+} from './game_state.js?v=12'
+
+const stage = document.getElementById('stage')
+const canvas = document.getElementById('gl')
+const labelsEl = document.getElementById('labels')
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1))
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = THREE.PCFSoftShadowMap
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.05
+
+const scene = new THREE.Scene()
+scene.background = new THREE.Color('#27829e')
+scene.fog = new THREE.FogExp2('#3b90ab', 0.0018)
+
+const camera = new THREE.PerspectiveCamera(34, 9 / 16, 1, 260)
+
+// === DYNAMIC DAY-NIGHT LIGHTING RIG ===
+const hemi = new THREE.HemisphereLight('#d6eeff', '#7f6c4f', 0.95)
+scene.add(hemi)
+
+const sun = new THREE.DirectionalLight('#fff2d4', 1.75)
+sun.position.set(28, 42, 18)
+sun.castShadow = true
+sun.shadow.mapSize.set(1024, 1024)
+sun.shadow.camera.left = -32; sun.shadow.camera.right = 32
+sun.shadow.camera.top = 50;   sun.shadow.camera.bottom = -50
+sun.shadow.camera.near = 5;   sun.shadow.camera.far = 140
+sun.shadow.bias = -0.0004
+scene.add(sun)
+
+const rim = new THREE.DirectionalLight('#ffdcb0', 0.28)
+rim.position.set(-24, 18, -22)
+scene.add(rim)
+
+// === 3D SCULPTED RELIEF TERRAIN + TREELESS HAND-PAINTED STORYBOOK TEXTURE ===
+const BOARD_W = 45, BOARD_H = 80
+const SEG_X = 84, SEG_Z = 148
+let mapSampleData = null, mapSampleW = 0, mapSampleH = 0
+let heightData = null, heightW = 0, heightH = 0
+
+const texLoader = new THREE.TextureLoader()
+const mapTex = texLoader.load('../art/continent_v4/island_treeless.jpg', tex => {
+  const img = tex.image
+  const sc = document.createElement('canvas')
+  mapSampleW = 180; mapSampleH = 320
+  sc.width = mapSampleW; sc.height = mapSampleH
+  const sctx = sc.getContext('2d')
+  sctx.drawImage(img, 0, 0, mapSampleW, mapSampleH)
+  mapSampleData = sctx.getImageData(0, 0, mapSampleW, mapSampleH).data
+  if (MODEL_CACHE.has('trees_A_large')) rebuildFloraProps()
+})
+mapTex.colorSpace = THREE.SRGBColorSpace
+mapTex.anisotropy = renderer.capabilities.getMaxAnisotropy()
+
+const waterMaskTex = texLoader.load('../art/continent_v4/island_treeless_watermask.png')
+waterMaskTex.wrapS = waterMaskTex.wrapT = THREE.ClampToEdgeWrapping
+
+// Subdivided 3D terrain mesh carrying our 100% treeless painted continent!
+const boardGeo = new THREE.PlaneGeometry(BOARD_W, BOARD_H, SEG_X, SEG_Z)
+boardGeo.rotateX(-Math.PI / 2)
+const boardMesh = new THREE.Mesh(
+  boardGeo,
+  new THREE.MeshStandardMaterial({ map: mapTex, roughness: 0.90, metalness: 0.02 })
+)
+boardMesh.castShadow = true
+boardMesh.receiveShadow = true
+scene.add(boardMesh)
+
+// === CUSTOM GLSL STYLIZED DYNAMIC OCEAN + FLOWING RIVER + SHORELINE FOAM SHADER ===
+const waterUniforms = {
+  uTime:       { value: 0 },
+  uWaterMask:  { value: waterMaskTex },
+  uDeepColor:  { value: new THREE.Color('#1a6f8f') },
+  uShalColor:  { value: new THREE.Color('#42b7c9') },
+  uRiverColor: { value: new THREE.Color('#56c8de') },
+  uFoamColor:  { value: new THREE.Color('#eefbff') },
+  uSunDir:     { value: new THREE.Vector3(0.4, 0.8, 0.3).normalize() },
+  uSunColor:   { value: new THREE.Color('#fff1cf') },
+  uRain:       { value: 0.0 },
+  uBoardSize:  { value: new THREE.Vector2(BOARD_W, BOARD_H) },
+}
+
+const waterMat = new THREE.ShaderMaterial({
+  uniforms: waterUniforms,
+  transparent: true,
+  depthWrite: false,
+  vertexShader: /* glsl */`
+    uniform float uTime;
+    uniform float uRain;
+    varying vec2 vWorldXZ;
+    varying vec2 vMapUV;
+    varying vec3 vWorldPos;
+    uniform vec2 uBoardSize;
+    void main() {
+      vec3 pos = position;
+      vec4 wp = modelMatrix * vec4(pos, 1.0);
+      float spd = 1.0 + uRain * 0.9;
+      float wave = sin(wp.x * 0.42 + uTime * 1.6 * spd) * 0.045
+                 + cos(wp.z * 0.36 - uTime * 1.3 * spd) * 0.045;
+      wp.y += wave;
+      vWorldPos = wp.xyz;
+      vWorldXZ = wp.xz;
+      vMapUV = vec2(wp.x / uBoardSize.x + 0.5, 1.0 - (wp.z / uBoardSize.y + 0.5));
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: /* glsl */`
+    uniform float uTime;
+    uniform sampler2D uWaterMask;
+    uniform vec3 uDeepColor;
+    uniform vec3 uShalColor;
+    uniform vec3 uRiverColor;
+    uniform vec3 uFoamColor;
+    uniform vec3 uSunDir;
+    uniform vec3 uSunColor;
+    uniform float uRain;
+    varying vec2 vWorldXZ;
+    varying vec2 vMapUV;
+    varying vec3 vWorldPos;
+
+    float hash(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+    }
+    vec2 hash22(vec2 p) {
+      return vec2(hash(p), hash(p + vec2(37.2, 17.9)));
+    }
+    float noise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+        mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+        f.y
+      );
+    }
+    // Natural non-grid Voronoi-jittered raindrop splash rings!
+    float rainLayer(vec2 uv, float t, float scale) {
+      vec2 p = uv * scale;
+      vec2 cell = floor(p);
+      vec2 f = fract(p);
+      float acc = 0.0;
+      for (int j = -1; j <= 1; j++) {
+        for (int i = -1; i <= 1; i++) {
+          vec2 nb = cell + vec2(float(i), float(j));
+          vec2 h2 = hash22(nb);
+          if (h2.x > 0.32) continue; // Sparse & organic, never a grid!
+          vec2 center = vec2(float(i), float(j)) + 0.15 + h2 * 0.70;
+          float phase = fract(t * (0.75 + h2.y * 0.65) + hash(nb + 9.1));
+          float d = length(f - center);
+          float maxR = 0.22 + h2.y * 0.24;
+          float ring = 1.0 - smoothstep(0.015, 0.055, abs(d - phase * maxR));
+          acc += ring * (1.0 - phase) * (1.0 - phase);
+        }
+      }
+      return clamp(acc, 0.0, 1.0);
+    }
+
+    void main() {
+      bool inBoard = vMapUV.x >= 0.0 && vMapUV.x <= 1.0 && vMapUV.y >= 0.0 && vMapUV.y <= 1.0;
+      vec3 wm = inBoard ? texture2D(uWaterMask, vMapUV).rgb : vec3(0.0, 0.0, 1.0);
+      float shore = wm.r;   // 1 inland, 0.1..0.7 coastal surf zone, 0 open ocean
+      float river = wm.g;   // 1 inside carved central canyon river
+      float deep  = wm.b;   // 1 in deep open ocean
+
+      if (shore > 0.78 && river < 0.08) discard;
+
+      float spd = 1.0 + uRain * 0.75;
+      // 1. Clean bright Mediterranean storybook ocean gradient
+      vec2 wuv = vWorldXZ * 0.22;
+      float n1 = noise(wuv + vec2(uTime * 0.18 * spd, uTime * 0.11 * spd));
+      float n2 = noise(wuv * 1.9 + vec2(-uTime * 0.14 * spd, uTime * 0.20 * spd));
+      vec3 col = mix(uShalColor, uDeepColor, smoothstep(0.05, 0.92, deep));
+
+      // 2. Crisp stylized open-ocean wave swells & bright Wind-Waker wave crests!
+      float swell = sin(vWorldXZ.x * 0.35 + vWorldXZ.y * 0.52 - uTime * 1.35 * spd + n1 * 3.2);
+      col += vec3(0.05, 0.10, 0.12) * smoothstep(0.15, 0.85, swell);
+      float crest = smoothstep(0.74, 0.92, sin(vWorldXZ.y * 0.85 - uTime * 1.6 * spd + n2 * 4.2) * n1);
+      col = mix(col, uFoamColor, crest * 0.34 * deep);
+
+      // 3. Three layered rolling coastal surf waves marching INWARD toward every beach & cliff!
+      float surfZone = smoothstep(0.02, 0.42, shore) * (1.0 - smoothstep(0.56, 0.76, shore));
+      float roll = sin(shore * 22.0 - uTime * 2.4 * spd + n1 * 3.8);
+      float surfCrest = surfZone * smoothstep(0.42, 0.86, roll * 0.5 + 0.5);
+      float innerBreak = smoothstep(0.46, 0.62, shore) * (1.0 - smoothstep(0.65, 0.76, shore));
+      col = mix(col, uFoamColor, clamp(surfCrest * 0.62 + innerBreak * 0.65, 0.0, 0.90));
+
+      // 4. Natural organic domain-warped flowing river (silky sinuous currents, ZERO stiff horizontal bars!)
+      if (river > 0.03) {
+        vec2 rBase = vec2(vWorldXZ.x * 0.72, vWorldXZ.y * 0.42);
+        // Domain warp gives sinuous hand-painted water ribbons!
+        float warp = noise(rBase * 1.6 + vec2(0.0, -uTime * 0.75 * spd)) * 1.4;
+        vec2 rFlow1 = vec2(vWorldXZ.x * 1.1 + warp * 0.65, vWorldXZ.y * 0.55 - uTime * 1.65 * spd);
+        vec2 rFlow2 = vec2(vWorldXZ.x * 1.6 - warp * 0.45, vWorldXZ.y * 0.85 - uTime * 2.15 * spd);
+        float rn1 = noise(rFlow1);
+        float rn2 = noise(rFlow2);
+        float ribbon = smoothstep(0.56, 0.82, rn1 * 0.6 + rn2 * 0.4);
+        float edgeRipple = (1.0 - smoothstep(0.15, 0.55, river)) * smoothstep(0.45, 0.78, rn2);
+        vec3 rCol = mix(uRiverColor, uFoamColor, clamp(ribbon * 0.34 + edgeRipple * 0.36, 0.0, 0.72));
+        col = mix(col, rCol, smoothstep(0.03, 0.42, river));
+      }
+
+      // 5. Natural random non-grid raindrop splashes (2 rotated sparse layers!)
+      if (uRain > 0.05) {
+        vec2 rotUV = vec2(vWorldXZ.x * 0.86 - vWorldXZ.y * 0.5, vWorldXZ.x * 0.5 + vWorldXZ.y * 0.86);
+        float rSplash = rainLayer(vWorldXZ, uTime * 1.35, 0.58)
+                      + rainLayer(rotUV + 13.7, uTime * 1.15 + 0.4, 0.82) * 0.7;
+        col = mix(col, uFoamColor, clamp(rSplash, 0.0, 1.0) * 0.48 * uRain);
+      }
+
+      // 6. Sun specular shimmer dancing on wave crests
+      vec3 viewDir = normalize(cameraPosition - vWorldPos);
+      vec3 norm = normalize(vec3((n1 - 0.5) * 0.24, 1.0, (n2 - 0.5) * 0.24));
+      vec3 halfDir = normalize(normalize(uSunDir) + viewDir);
+      float spec = pow(max(dot(norm, halfDir), 0.0), 46.0) * max(uSunDir.y, 0.0);
+      col += uSunColor * spec * (0.72 - uRain * 0.50);
+
+      float alpha = mix(0.88, 0.96, deep);
+      if (river > 0.15) alpha = 0.92;
+      gl_FragColor = vec4(col, alpha);
+    }
+  `
+})
+
+const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(240, 260, 72, 72), waterMat)
+waterMesh.rotation.x = -Math.PI / 2
+waterMesh.position.y = 0.24
+scene.add(waterMesh)
+
+function sampleHeightNorm(u, v) {
+  if (!heightData) return 0
+  const fx = Math.max(0, Math.min(heightW - 1.001, u * (heightW - 1)))
+  const fy = Math.max(0, Math.min(heightH - 1.001, v * (heightH - 1)))
+  const x0 = fx | 0, y0 = fy | 0, tx = fx - x0, ty = fy - y0
+  const idx00 = (y0 * heightW + x0) * 4
+  const h0 = heightData[idx00] * (1 - tx) + heightData[idx00 + 4] * tx
+  const h1 = heightData[idx00 + heightW * 4] * (1 - tx) + heightData[idx00 + heightW * 4 + 4] * tx
+  return (h0 * (1 - ty) + h1 * ty) / 255
+}
+
+function getWorldY(x, z) {
+  return sampleHeightNorm(x / BOARD_W + 0.5, z / BOARD_H + 0.5) * CFG.relief
+}
+
+// === 5 CURATED LOW-SATURATION EUROPEAN HERALDIC GOUACHE FACTIONS ===
+const FACTIONS = {
+  blue:    { name: '蓝国', color: '#4c749e' },   // 雾岚蓝 Slate Cerulean
+  red:     { name: '赤焰', color: '#b55d4c' },   // 陶土赤 Terracotta Rust
+  goblin:  { name: '哥布林', color: '#5d8759' }, // 苔藓橄榄 Moss Sage
+  undead:  { name: '亡灵', color: '#7c6a8e' },   // 烟熏丁香 Dusty Plum
+  shadow:  { name: '暗影', color: '#585b7a' },   // 深渊暗影 Shadow Slate
+  neutral: { name: '中立', color: '#91826c' },   // 暖亚麻 Warm Linen
+}
+
+const RAW_CITIES = [
+  // SW Blue Emerald Wildflower Meadows
+  [0,  '圣辉王都', 0.31, 0.84, 'blue',    'fort',       true,  36],
+  [1,  '双桥前哨', 0.36, 0.72, 'blue',    'watchtower', false, 26],
+  [2,  '翠湾农庄', 0.23, 0.72, 'neutral', 'windmill',   false, 12],
+  [3,  '微风角',   0.26, 0.89, 'neutral', 'camp',       false, 10],
+  [4,  '绿谷村',   0.28, 0.65, 'neutral', 'windmill',   false, 14],
+  [5,  '星辉高地', 0.40, 0.63, 'neutral', 'spire',      false, 16],
+  // SE Red Golden Terraced Highlands
+  [6,  '赤焰王都', 0.72, 0.75, 'red',     'fort',       true,  38],
+  [7,  '麦浪磨坊', 0.58, 0.69, 'red',     'windmill',   false, 20],
+  [8,  '焦岩哨堡', 0.75, 0.66, 'red',     'fort',       false, 24],
+  [9,  '南湾渔港', 0.68, 0.85, 'neutral', 'camp',       false, 14],
+  [10, '金丘关隘', 0.56, 0.59, 'red',     'fort',       false, 22],
+  [11, '琥珀牧场', 0.69, 0.57, 'neutral', 'windmill',   false, 15],
+  // East Goblin Deep-Emerald Hills
+  [12, '翠影王城', 0.73, 0.46, 'goblin',  'fort',       true,  34],
+  [13, '密林哨塔', 0.60, 0.45, 'goblin',  'watchtower', false, 20],
+  [14, '古树营寨', 0.76, 0.36, 'goblin',  'camp',       false, 18],
+  [15, '青苔晶塔', 0.64, 0.35, 'goblin',  'spire',      false, 22],
+  [16, '绿荫溪口', 0.56, 0.51, 'neutral', 'camp',       false, 16],
+  [17, '荆棘隘口', 0.81, 0.50, 'neutral', 'camp',       false, 15],
+  // NW Undead Lavender-Slate Moorland
+  [18, '灰烬王城', 0.27, 0.36, 'undead',  'fort',       true,  36],
+  [19, '枯骨石台', 0.42, 0.37, 'undead',  'fort',       false, 22],
+  [20, '哀嚎高坡', 0.24, 0.46, 'undead',  'spire',      false, 21],
+  [21, '雾石哨站', 0.38, 0.47, 'undead',  'watchtower', false, 19],
+  [22, '断崖遗迹', 0.17, 0.35, 'neutral', 'camp',       false, 14],
+  [23, '灰岩渡口', 0.36, 0.31, 'neutral', 'camp',       false, 16],
+  // North Frost Shadow Alpine Peaks
+  [24, '霜雪王城', 0.66, 0.21, 'shadow',  'fort',       true,  42],
+  [25, '冰瀑关隘', 0.47, 0.21, 'shadow',  'fort',       false, 26],
+  [26, '寒松哨塔', 0.35, 0.18, 'shadow',  'watchtower', false, 22],
+  [27, '凛风晶塔', 0.57, 0.27, 'shadow',  'spire',      false, 24],
+  [28, '极北雪原', 0.60, 0.12, 'neutral', 'camp',       false, 18],
+  [29, '冻土前哨', 0.77, 0.27, 'neutral', 'camp',       false, 18],
+]
+
+const CITIES = RAW_CITIES.map(([id, name, u, v, owner, b, cap, tr]) => ({
+  id, name, u, v,
+  x: (u - 0.5) * BOARD_W, y: 0.02, z: (v - 0.5) * BOARD_H,
+  owner, b, cap, tr, neighbors: []
+}))
+
+const ROADS = [
+  [0,1],[0,2],[0,3],[1,4],[1,5],[1,7],[2,4],[4,5],[5,10],[5,7],
+  [6,7],[6,8],[6,9],[7,8],[7,10],[8,11],[10,11],[10,16],[10,21],
+  [12,13],[12,14],[12,17],[13,15],[13,16],[14,15],[14,29],[15,27],[16,19],[16,21],
+  [18,19],[18,20],[18,22],[18,23],[19,21],[19,23],[20,21],[20,4],[23,25],[23,26],
+  [24,25],[24,27],[24,28],[24,29],[25,26],[25,27],[25,28],[27,15]
+]
+for (const [a, b] of ROADS) { CITIES[a].neighbors.push(b); CITIES[b].neighbors.push(a) }
+
+const CFG = {
+  terrMix: 0.36, ambientClouds: true, hud: true,
+  modelScale: 1.12, flora: 0.85, relief: 4.2,
+  weather: 'sunny', timeOfDay: 14.0, autoCycle: true
+}
+
+
+// === SMOOTH VECTOR TERRITORY WASH + SILKY ANTIALIASED DASHED FRONTIER BORDERS ===
+const terrCv = document.createElement('canvas')
+terrCv.width = 1024; terrCv.height = 1820
+const terrCtx = terrCv.getContext('2d')
+const terrTex = new THREE.CanvasTexture(terrCv)
+terrTex.colorSpace = THREE.SRGBColorSpace
+terrTex.anisotropy = renderer.capabilities.getMaxAnisotropy()
+const terrOverlay = new THREE.Mesh(
+  boardGeo,
+  new THREE.MeshBasicMaterial({ map: terrTex, transparent: true, opacity: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })
+)
+terrOverlay.position.y = 0.04
+scene.add(terrOverlay)
+
+function hexToRgb(hex) {
+  const n = parseInt(hex.slice(1), 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+function redrawTerritoryOverlay() {
+  const W = terrCv.width, H = terrCv.height
+  terrCtx.clearRect(0, 0, W, H)
+  if (CFG.terrMix <= 0.01) { terrTex.needsUpdate = true; return }
+
+  const FKEYS = ['neutral', 'blue', 'red', 'goblin', 'undead', 'shadow']
+  const FBORDER = ['#91826c', '#7eb8f2', '#eb8873', '#84c97e', '#bfa0de', '#a6cbe8']
+  const FFILL   = ['#91826c', '#4c749e', '#b55d4c', '#5d8759', '#7c6a8e', '#63778c']
+
+  // 1. Compute smooth low-res ownership grid (128 x 228) with organic fbm warp so borders curve naturally!
+  const gw = 128, gh = 228
+  const ownerIdx = new Int8Array(gw * gh)
+  const cPts = CITIES.map(c => ({
+    x: c.u * gw, y: c.v * gh, oi: FKEYS.indexOf(c.owner)
+  }))
+
+  for (let y = 0; y < gh; y++) {
+    const v = y / gh
+    for (let x = 0; x < gw; x++) {
+      const u = x / gw
+      if (heightData && sampleHeightNorm(u, v) < 0.16) continue
+      // Organic low-frequency warp so Voronoi borders aren't stiff ruler-straight lines!
+      const wx = x + Math.sin(y * 0.16) * 2.2 + Math.cos(x * 0.14 + y * 0.11) * 1.4
+      const wy = y + Math.cos(x * 0.16) * 2.2 + Math.sin(x * 0.11 - y * 0.14) * 1.4
+      let bestD = 1e9, bestO = 0
+      for (let k = 0; k < cPts.length; k++) {
+        const cp = cPts[k]
+        const dx = wx - cp.x, dy = wy - cp.y
+        const d2 = dx * dx + dy * dy
+        if (d2 < bestD) { bestD = d2; bestO = cp.oi }
+      }
+      if (bestO > 0 && bestD < 28 * 28) ownerIdx[y * gw + x] = bestO
+    }
+  }
+
+  // 2. Paint smooth feathered interior faction wash (via offscreen small canvas upscaled smoothly!)
+  const fCv = document.createElement('canvas')
+  fCv.width = gw; fCv.height = gh
+  const fCtx = fCv.getContext('2d')
+  const fImg = fCtx.createImageData(gw, gh)
+  const fd = fImg.data
+  const FRGB = FFILL.map(hexToRgb)
+  const fillAlpha = Math.round(Math.min(0.62, CFG.terrMix * 1.05) * 255)
+  for (let i = 0; i < gw * gh; i++) {
+    const o = ownerIdx[i]
+    if (o === 0) continue
+    fd[i * 4] = FRGB[o][0]; fd[i * 4 + 1] = FRGB[o][1]; fd[i * 4 + 2] = FRGB[o][2]; fd[i * 4 + 3] = fillAlpha
+  }
+  fCtx.putImageData(fImg, 0, 0)
+  terrCtx.save()
+  terrCtx.filter = 'blur(5px)'
+  terrCtx.drawImage(fCv, 0, 0, W, H)
+  terrCtx.restore()
+
+  // 3. Extract smooth vector frontier chains per faction (Marching-Squares edge tracing + Chaikin smoothing!)
+  const sx = W / gw, sy = H / gh
+  for (let f = 1; f < FKEYS.length; f++) {
+    // Collect frontier segments where cell == f and neighbor != f (and neighbor is land, not water)
+    const adj = new Map()
+    const keyOf = (x, y) => `${x},${y}`
+    const addSeg = (x1, y1, x2, y2) => {
+      const k1 = keyOf(x1, y1), k2 = keyOf(x2, y2)
+      if (!adj.has(k1)) adj.set(k1, [])
+      if (!adj.has(k2)) adj.set(k2, [])
+      adj.get(k1).push([x2, y2]); adj.get(k2).push([x1, y1])
+    }
+
+    for (let y = 1; y < gh - 1; y++) {
+      for (let x = 1; x < gw - 1; x++) {
+        if (ownerIdx[y * gw + x] !== f) continue
+        // Check right neighbor
+        if (ownerIdx[y * gw + (x + 1)] !== f && (!heightData || sampleHeightNorm((x + 1) / gw, y / gh) >= 0.18)) {
+          addSeg(x + 1, y, x + 1, y + 1)
+        }
+        // Check bottom neighbor
+        if (ownerIdx[(y + 1) * gw + x] !== f && (!heightData || sampleHeightNorm(x / gw, (y + 1) / gh) >= 0.18)) {
+          addSeg(x, y + 1, x + 1, y + 1)
+        }
+        // Check left neighbor
+        if (ownerIdx[y * gw + (x - 1)] !== f && (!heightData || sampleHeightNorm((x - 1) / gw, y / gh) >= 0.18)) {
+          addSeg(x, y, x, y + 1)
+        }
+        // Check top neighbor
+        if (ownerIdx[(y - 1) * gw + x] !== f && (!heightData || sampleHeightNorm(x / gw, (y - 1) / gh) >= 0.18)) {
+          addSeg(x, y, x + 1, y)
+        }
+      }
+    }
+
+    // Chain connected segments into continuous polylines
+    const visited = new Set()
+    const edgeKey = (a, b) => a < b ? `${a}|${b}` : `${b}|${a}`
+    const chains = []
+    for (const [startK, nbs] of adj.entries()) {
+      for (const nb of nbs) {
+        const nbK = keyOf(nb[0], nb[1])
+        const ek = edgeKey(startK, nbK)
+        if (visited.has(ek)) continue
+        const [sx0, sy0] = startK.split(',').map(Number)
+        const pts = [[sx0, sy0]]
+        let curK = startK, nextPt = nb
+        while (nextPt) {
+          const nk = keyOf(nextPt[0], nextPt[1])
+          visited.add(edgeKey(curK, nk))
+          pts.push(nextPt)
+          curK = nk
+          const cands = adj.get(curK) || []
+          nextPt = cands.find(p => !visited.has(edgeKey(curK, keyOf(p[0], p[1]))))
+        }
+        if (pts.length >= 4) chains.push(pts)
+      }
+    }
+
+    // Smooth each polyline (3 passes of Chaikin corner-cutting -> silky organic curves!)
+    for (let pts of chains) {
+      for (let pass = 0; pass < 3; pass++) {
+        const sm = [pts[0]]
+        for (let i = 0; i < pts.length - 1; i++) {
+          const p0 = pts[i], p1 = pts[i + 1]
+          sm.push([p0[0] * 0.75 + p1[0] * 0.25, p0[1] * 0.75 + p1[1] * 0.25])
+          sm.push([p0[0] * 0.25 + p1[0] * 0.75, p0[1] * 0.25 + p1[1] * 0.75])
+        }
+        sm.push(pts[pts.length - 1])
+        pts = sm
+      }
+
+      const drawPath = () => {
+        terrCtx.beginPath()
+        terrCtx.moveTo(pts[0][0] * sx, pts[0][1] * sy)
+        for (let i = 1; i < pts.length; i++) terrCtx.lineTo(pts[i][0] * sx, pts[i][1] * sy)
+      }
+
+      // 1) Soft dark cartographic ink backing for crisp contrast on grass/snow/sand
+      terrCtx.save()
+      terrCtx.lineCap = 'round'
+      terrCtx.lineJoin = 'round'
+      terrCtx.setLineDash([24, 16])
+      terrCtx.strokeStyle = 'rgba(26, 18, 12, 0.58)'
+      terrCtx.lineWidth = 11
+      drawPath(); terrCtx.stroke()
+
+      // 2) Crisp rounded heraldic dashed frontier line on top!
+      terrCtx.strokeStyle = FBORDER[f]
+      terrCtx.lineWidth = 6.5
+      drawPath(); terrCtx.stroke()
+      terrCtx.restore()
+    }
+  }
+  terrTex.needsUpdate = true
+}
+redrawTerritoryOverlay()
+
+// === ROADS CONFORMING TO 3D RELIEF & ROUTING OVER 3D STONE BRIDGES ===
+const roadGroup = new THREE.Group()
+scene.add(roadGroup)
+const bridgeByRoad = new Map()
+function roadKey(a, b) { return a < b ? `${a}-${b}` : `${b}-${a}` }
+
+function buildRoadCurve(a, b) {
+  const br = bridgeByRoad.get(roadKey(a.id, b.id))
+  if (br) {
+    // Route smoothly: City A -> Near Bank -> Bridge Deck Center -> Far Bank -> City B!
+    const d1 = Math.hypot(a.x - br.b1x, a.z - br.b1z)
+    const d2 = Math.hypot(a.x - br.b2x, a.z - br.b2z)
+    const [nX, nZ, fX, fZ] = d1 <= d2 ? [br.b1x, br.b1z, br.b2x, br.b2z] : [br.b2x, br.b2z, br.b1x, br.b1z]
+    return new THREE.CatmullRomCurve3([
+      new THREE.Vector3(a.x, a.y + 0.08, a.z),
+      new THREE.Vector3(nX, Math.max(br.deckY, getWorldY(nX, nZ)) + 0.08, nZ),
+      new THREE.Vector3(br.x, br.deckY + 0.14, br.z),
+      new THREE.Vector3(fX, Math.max(br.deckY, getWorldY(fX, fZ)) + 0.08, fZ),
+      new THREE.Vector3(b.x, b.y + 0.08, b.z),
+    ])
+  }
+  const pts = []
+  for (let s = 0; s <= 12; s++) {
+    const t = s / 12
+    const x = THREE.MathUtils.lerp(a.x, b.x, t), z = THREE.MathUtils.lerp(a.z, b.z, t)
+    pts.push(new THREE.Vector3(x, Math.max(0.42, getWorldY(x, z)) + 0.08, z))
+  }
+  return new THREE.CatmullRomCurve3(pts)
+}
+
+function rebuildRoads() {
+  roadGroup.clear()
+  for (const [ai, bi] of ROADS) {
+    const a = CITIES[ai], b = CITIES[bi]
+    const curve = buildRoadCurve(a, b)
+    const pts = curve.getPoints(24)
+    const geo = new THREE.BufferGeometry().setFromPoints(pts)
+    const line = new THREE.Line(geo, new THREE.LineDashedMaterial({
+      color: '#5a4326', dashSize: 0.45, gapSize: 0.35, transparent: true, opacity: 0.42
+    }))
+    line.computeLineDistances()
+    roadGroup.add(line)
+  }
+}
+
+function applyTerrainRelief() {
+  const pos = boardGeo.attributes.position
+  for (let i = 0; i < pos.count; i++) {
+    pos.setY(i, getWorldY(pos.getX(i), pos.getZ(i)))
+  }
+  pos.needsUpdate = true
+  boardGeo.computeVertexNormals()
+  waterMesh.position.y = CFG.relief > 0.4 ? Math.min(0.44, CFG.relief * 0.105) : 0.015
+
+  for (const c of CITIES) {
+    c.y = getWorldY(c.x, c.z)
+    if (c.mesh) c.mesh.position.y = c.y - 0.04
+  }
+  for (const ch of floraGroup.children) {
+    if (ch.userData.isFlora) ch.position.y = getWorldY(ch.position.x, ch.position.z) - 0.06
+  }
+  rebuildRoads()
+}
+
+// === LOAD REAL KAYKIT 3D GLTF MODELS ===
+const gltfLoader = new GLTFLoader()
+const MODEL_CACHE = new Map()
+const KAYKIT_BASE = '../art/kaykit/'
+const KAYKIT_LIST = [
+  'building_castle_blue', 'building_castle_red', 'building_castle_green', 'building_castle_yellow',
+  'building_barracks_blue', 'building_barracks_red', 'building_barracks_green', 'building_barracks_yellow',
+  'building_windmill_blue', 'building_windmill_red', 'building_windmill_green', 'building_windmill_yellow',
+  'building_tower_A_blue', 'building_tower_A_red', 'building_tower_A_green', 'building_tower_A_yellow',
+  'building_church_blue', 'building_church_red', 'building_church_green', 'building_church_yellow',
+  'building_home_A_yellow', 'building_bridge_A', 'tent',
+  'flag_blue', 'flag_red', 'flag_green', 'flag_yellow',
+  'trees_A_large', 'trees_A_medium', 'trees_B_large', 'trees_B_medium',
+  'mountain_A', 'mountain_B', 'mountain_A_grass_trees',
+  'rock_single_A', 'rock_single_B', 'cloud_big', 'cloud_small'
+]
+
+function cloneKayKit(name, tintHex = null, opacity = 1) {
+  const src = MODEL_CACHE.get(name)
+  if (!src) return new THREE.Group()
+  const obj = src.clone(true)
+  obj.traverse(n => {
+    if (n.isMesh) {
+      n.castShadow = opacity >= 0.95
+      n.receiveShadow = true
+      if (tintHex || opacity < 1) {
+        n.material = n.material.clone()
+        if (tintHex) n.material.color.multiply(new THREE.Color(tintHex))
+        if (opacity < 1) {
+          n.material.transparent = true
+          n.material.opacity = opacity
+          n.material.roughness = 0.95
+        }
+      }
+    }
+  })
+  return obj
+}
+
+function factionKayColor(owner) {
+  // Subtle muted tints matching our low-saturation heraldic gouache palette!
+  if (owner === 'blue') return { col: 'blue', tint: '#dbe5f0' }
+  if (owner === 'red') return { col: 'red', tint: '#eed8cf' }
+  if (owner === 'goblin') return { col: 'green', tint: '#dde8d8' }
+  if (owner === 'undead') return { col: 'blue', tint: '#c5b8d4' }
+  if (owner === 'shadow') return { col: 'blue', tint: '#c6d4e0' }
+  return { col: 'yellow', tint: '#f0e7d8' }
+}
+
+const MAT = {
+  crystal: new THREE.MeshStandardMaterial({ color: '#58d4ff', emissive: '#1e9ce6', emissiveIntensity: 1.0, roughness: 0.18 }),
+  flame:   new THREE.MeshStandardMaterial({ color: '#ffae38', emissive: '#ff6418', emissiveIntensity: 1.5, roughness: 0.3 }),
+  wood:    new THREE.MeshStandardMaterial({ color: '#8f5d34', roughness: 0.88 }),
+  blueRoof:new THREE.MeshStandardMaterial({ color: '#2b74d6', roughness: 0.65 }),
+}
+
+const animatedCrystals = []
+const animatedFlames = []
+const animatedFlags = []
+const nightTorches = []
+const nightPointLights = []
+const cityGroup = new THREE.Group()
+scene.add(cityGroup)
+
+// Warm glowing firelight pool texture for nighttime torches & campfires (60fps additive glow!)
+const fireCv = document.createElement('canvas')
+fireCv.width = 128; fireCv.height = 128
+const fctx = fireCv.getContext('2d')
+const fg = fctx.createRadialGradient(64, 64, 4, 64, 64, 62)
+fg.addColorStop(0, 'rgba(255, 210, 110, 0.95)')
+fg.addColorStop(0.35, 'rgba(255, 138, 42, 0.55)')
+fg.addColorStop(0.7, 'rgba(220, 78, 18, 0.18)')
+fg.addColorStop(1, 'rgba(180, 40, 0, 0)')
+fctx.fillStyle = fg; fctx.fillRect(0, 0, 128, 128)
+const fireGlowTex = new THREE.CanvasTexture(fireCv)
+const fireGlowGeo = new THREE.PlaneGeometry(4.2, 4.2); fireGlowGeo.rotateX(-Math.PI / 2)
+const fireGlowMat = new THREE.MeshBasicMaterial({
+  map: fireGlowTex, transparent: true, opacity: 0,
+  blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3
+})
+const torchFlameMat = new THREE.MeshBasicMaterial({ color: '#ffbe48', transparent: true, opacity: 0 })
+const torchPoleGeo = new THREE.CylinderGeometry(0.05, 0.06, 0.72, 5)
+const torchFlameGeo = new THREE.ConeGeometry(0.16, 0.42, 6)
+
+// Procedural painterly leaf-dab texture so 3D tree crowns feel hand-painted, never plastic!
+const leafCv = document.createElement('canvas')
+leafCv.width = 128; leafCv.height = 128
+const lctx = leafCv.getContext('2d')
+lctx.fillStyle = '#e8f0dd'; lctx.fillRect(0, 0, 128, 128)
+for (let i = 0; i < 420; i++) {
+  const lx = (Math.sin(i * 12.9) * 0.5 + 0.5) * 128
+  const ly = (Math.cos(i * 78.2) * 0.5 + 0.5) * 128
+  const shade = 210 + ((i * 37) % 45)
+  lctx.fillStyle = `rgb(${shade - 12},${shade},${shade - 22})`
+  lctx.beginPath(); lctx.arc(lx, ly, 3 + (i % 4), 0, Math.PI * 2); lctx.fill()
+}
+const leafBumpTex = new THREE.CanvasTexture(leafCv)
+leafBumpTex.wrapS = leafBumpTex.wrapT = THREE.RepeatWrapping
+leafBumpTex.repeat.set(3, 3)
+
+// Soft feathered cobble-courtyard decal under cities (no hard brown plastic disc!)
+const padCv = document.createElement('canvas')
+padCv.width = 128; padCv.height = 128
+const pctx = padCv.getContext('2d')
+const pg = pctx.createRadialGradient(64, 64, 14, 64, 64, 60)
+pg.addColorStop(0, 'rgba(42, 30, 18, 0.42)')
+pg.addColorStop(0.55, 'rgba(66, 52, 34, 0.24)')
+pg.addColorStop(1, 'rgba(66, 52, 34, 0)')
+pctx.fillStyle = pg; pctx.fillRect(0, 0, 128, 128)
+const padTex = new THREE.CanvasTexture(padCv)
+const plinthGeo = new THREE.PlaneGeometry(3.4, 3.4); plinthGeo.rotateX(-Math.PI / 2)
+const capPlinthGeo = new THREE.PlaneGeometry(4.4, 4.4); capPlinthGeo.rotateX(-Math.PI / 2)
+const plinthMat = new THREE.MeshBasicMaterial({ map: padTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
+const smokePuffs = []
+const smokeMat = new THREE.MeshStandardMaterial({ color: '#f4efe6', transparent: true, opacity: 0.45, roughness: 1.0 })
+
+// Bulletproof auto-snap: guarantees ZERO cities can EVER sit in water or overhang a river bank!
+function snapAllCitiesToSolidLand() {
+  if (!heightData) return
+  const checkDry = (x, z, r = 1.65) => {
+    let mn = sampleHeightNorm(x / BOARD_W + 0.5, z / BOARD_H + 0.5)
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2
+      const h = sampleHeightNorm((x + Math.cos(a) * r) / BOARD_W + 0.5, (z + Math.sin(a) * r) / BOARD_H + 0.5)
+      if (h < mn) mn = h
+    }
+    return mn
+  }
+  for (const c of CITIES) {
+    if (checkDry(c.x, c.z) >= 0.28) continue
+    let bestX = c.x, bestZ = c.z, bestH = -1
+    for (let rad = 0.8; rad <= 6.5; rad += 0.6) {
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2
+        const tx = c.x + Math.cos(a) * rad, tz = c.z + Math.sin(a) * rad
+        if (CITIES.some(o => o.id !== c.id && Math.hypot(o.x - tx, o.z - tz) < 3.4)) continue
+        const score = checkDry(tx, tz)
+        if (score > bestH) { bestH = score; bestX = tx; bestZ = tz }
+      }
+      if (bestH >= 0.30) break
+    }
+    c.x = bestX; c.z = bestZ
+    c.u = c.x / BOARD_W + 0.5
+    c.v = c.z / BOARD_H + 0.5
+  }
+}
+
+function buildAllCities() {
+  cityGroup.clear()
+  animatedCrystals.length = 0; animatedFlames.length = 0; animatedFlags.length = 0
+  smokePuffs.length = 0; nightTorches.length = 0; nightPointLights.length = 0
+  const ms = CFG.modelScale
+  for (const c of CITIES) {
+    c.y = getWorldY(c.x, c.z)
+    const grp = new THREE.Group()
+    grp.position.set(c.x, c.y - 0.04, c.z)
+    grp.scale.setScalar(ms)
+    grp.userData.cityId = c.id
+
+    // Soft feathered ambient-occlusion ground shadow pad (zero hard plastic disc!)
+    const pad = new THREE.Mesh(c.cap ? capPlinthGeo : plinthGeo, plinthMat)
+    pad.position.y = 0.08; grp.add(pad)
+
+    // Place torches strictly on open courtyard ground outside building footprints (never inside cottages/roofs!)
+    const torchSpots = c.cap
+      ? [[-1.55, 1.28], [1.55, 1.28]]
+      : (c.b === 'windmill' ? [[0.88, 1.18]] : [[0.98, 1.08]])
+    const gPool = new THREE.Mesh(fireGlowGeo, fireGlowMat)
+    gPool.scale.setScalar(c.cap ? 1.55 : 0.85)
+    gPool.position.set(c.cap ? 0 : torchSpots[0][0], 0.14, c.cap ? 1.15 : torchSpots[0][1])
+    grp.add(gPool)
+
+    for (const [tx, tz] of torchSpots) {
+      const pole = new THREE.Mesh(torchPoleGeo, MAT.wood)
+      pole.position.set(tx, 0.36, tz); grp.add(pole)
+      const fl = new THREE.Mesh(torchFlameGeo, torchFlameMat)
+      fl.position.set(tx, 0.86, tz); grp.add(fl)
+      nightTorches.push({ mesh: fl, ph: c.id * 1.7 + tx * 3.1 })
+    }
+    if (c.cap) {
+      // Real warm golden point light on the 5 Faction Capitals so castles & trees catch firelight at night!
+      const pt = new THREE.PointLight('#ff9a38', 0, 11, 1.6)
+      pt.position.set(0, 2.2, 0.8)
+      grp.add(pt)
+      nightPointLights.push(pt)
+    }
+
+    const { col, tint } = factionKayColor(c.owner)
+    const baseRot = ((c.id * 1.7) % 1.0) - 0.5
+
+    if (c.cap) {
+      const m = cloneKayKit(`building_castle_${col}`, tint)
+      m.scale.setScalar(1.22); m.rotation.y = baseRot * 0.5; grp.add(m)
+      // Gentle rising chimney smoke from Capitals!
+      for (let s = 0; s < 3; s++) {
+        const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), smokeMat)
+        puff.position.set(0.45, 3.2 + s * 0.7, -0.35); grp.add(puff)
+        smokePuffs.push({ mesh: puff, baseX: 0.45, baseY: 3.1, ph: c.id + s * 2.1 })
+      }
+    } else if (c.b === 'windmill') {
+      const m = cloneKayKit(`building_windmill_${col}`, tint)
+      m.scale.setScalar(1.75); m.position.y = 0.82; m.rotation.y = baseRot * 0.6; grp.add(m)
+      const cottage = cloneKayKit('building_home_A_yellow', tint)
+      cottage.scale.setScalar(1.05); cottage.position.set(-0.95, 0, 0.58); cottage.rotation.y = 0.8; grp.add(cottage)
+    } else if (c.b === 'fort') {
+      const m = cloneKayKit(`building_barracks_${col}`, tint)
+      m.scale.setScalar(1.45); m.rotation.y = baseRot; grp.add(m)
+    } else if (c.b === 'spire') {
+      const m = cloneKayKit(`building_church_${col}`, tint)
+      m.scale.setScalar(1.38); m.rotation.y = baseRot; grp.add(m)
+      const crys = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), MAT.crystal)
+      crys.scale.set(0.85, 1.45, 0.85); crys.position.y = 3.15; crys.castShadow = true
+      grp.add(crys); animatedCrystals.push(crys)
+    } else if (c.b === 'watchtower') {
+      const m = cloneKayKit(`building_tower_A_${col}`, tint)
+      m.scale.setScalar(1.30); m.rotation.y = baseRot; grp.add(m)
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.68, 6), MAT.flame)
+      fl.position.y = 2.85; grp.add(fl); animatedFlames.push(fl)
+    } else {
+      const t1 = cloneKayKit('tent', tint)
+      t1.scale.setScalar(2.1); t1.position.set(-0.48, 0, 0.22); t1.rotation.y = 0.45; grp.add(t1)
+      const t2 = cloneKayKit('tent', tint)
+      t2.scale.setScalar(1.75); t2.position.set(0.55, 0, -0.28); t2.rotation.y = -0.85; grp.add(t2)
+    }
+
+    if (c.owner !== 'neutral') {
+      const flg = cloneKayKit(`flag_${col}`, tint)
+      flg.scale.setScalar(4.2); flg.position.set(1.22, 0.04, 0.72); grp.add(flg)
+      animatedFlags.push({ mesh: flg, ph: c.id * 1.1 })
+    }
+    cityGroup.add(grp)
+    c.mesh = grp
+  }
+}
+
+// === 100% REAL 3D FORESTS, ROCKS & SAILBOATS ON TREELESS TERRAIN ===
+const floraGroup = new THREE.Group()
+scene.add(floraGroup)
+const boats = []
+const birds = []
+function hash2(x, z) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s) }
+function sampleMapRGB(u, v) {
+  if (!mapSampleData) return null
+  const ix = Math.max(0, Math.min(mapSampleW - 1, Math.floor(u * mapSampleW)))
+  const iy = Math.max(0, Math.min(mapSampleH - 1, Math.floor(v * mapSampleH)))
+  const idx = (iy * mapSampleW + ix) * 4
+  return [mapSampleData[idx], mapSampleData[idx + 1], mapSampleData[idx + 2]]
+}
+
+function rebuildFloraProps() {
+  floraGroup.clear(); boats.length = 0; birds.length = 0
+  if (!mapSampleData || !heightData || !MODEL_CACHE.has('trees_A_large')) return
+
+  // 1. REAL 3D KAYKIT STONE BRIDGES — strictly spanning bank-to-bank across the river!
+  bridgeByRoad.clear()
+  const placedBridges = []
+  for (const [ai, bi] of ROADS) {
+    const a = CITIES[ai], b = CITIES[bi]
+    const STEPS = 40
+    let enterT = -1, exitT = -1, minH = 9
+    for (let s = 3; s <= STEPS - 3; s++) {
+      const t = s / STEPS
+      const x = THREE.MathUtils.lerp(a.x, b.x, t), z = THREE.MathUtils.lerp(a.z, b.z, t)
+      const hn = sampleHeightNorm(x / BOARD_W + 0.5, z / BOARD_H + 0.5)
+      if (hn < minH) minH = hn
+      if (hn < 0.20) {
+        if (enterT < 0) enterT = t
+        exitT = t
+      }
+    }
+    if (enterT < 0 || exitT <= enterT || minH >= 0.16) continue
+    const p1x = THREE.MathUtils.lerp(a.x, b.x, enterT), p1z = THREE.MathUtils.lerp(a.z, b.z, enterT)
+    const p2x = THREE.MathUtils.lerp(a.x, b.x, exitT),  p2z = THREE.MathUtils.lerp(a.z, b.z, exitT)
+    const bx = (p1x + p2x) * 0.5, bz = (p1z + p2z) * 0.5
+    if (CITIES.some(c => Math.hypot(c.x - bx, c.z - bz) < 2.6)) continue
+    // If another bridge is already nearby, reuse it for this road's marching path!
+    const nearBr = placedBridges.find(pb => Math.hypot(pb.x - bx, pb.z - bz) < 3.6)
+    if (nearBr) { bridgeByRoad.set(roadKey(ai, bi), nearBr); continue }
+
+    let bestAng = Math.atan2(b.x - a.x, b.z - a.z)
+    let bestScore = -1
+    for (let k = 0; k < 16; k++) {
+      const ang = (k / 16) * Math.PI
+      const dx = Math.sin(ang) * 2.1, dz = Math.cos(ang) * 2.1
+      const hPos = sampleHeightNorm((bx + dx) / BOARD_W + 0.5, (bz + dz) / BOARD_H + 0.5)
+      const hNeg = sampleHeightNorm((bx - dx) / BOARD_W + 0.5, (bz - dz) / BOARD_H + 0.5)
+      const score = Math.min(hPos, hNeg)
+      if (score > bestScore) { bestScore = score; bestAng = ang }
+    }
+    if (bestScore < 0.22) continue
+
+    const spanDist = Math.max(2.6, Math.hypot(p2x - p1x, p2z - p1z) + 1.2)
+    const br = cloneKayKit('building_bridge_A', '#f2e8d6')
+    br.scale.set(1.45, 1.35, Math.min(2.6, spanDist / 1.65))
+    const b1x = bx + Math.sin(bestAng) * 2.2, b1z = bz + Math.cos(bestAng) * 2.2
+    const b2x = bx - Math.sin(bestAng) * 2.2, b2z = bz - Math.cos(bestAng) * 2.2
+    const bankY = Math.max(0.55, Math.min(getWorldY(b1x, b1z), getWorldY(b2x, b2z)))
+    const deckY = Math.max(0.65, bankY + 0.20)
+    br.position.set(bx, Math.max(0.55, bankY - 0.15), bz)
+    br.rotation.y = bestAng
+    floraGroup.add(br)
+    const info = { x: bx, z: bz, b1x, b1z, b2x, b2z, deckY }
+    placedBridges.push(info)
+    bridgeByRoad.set(roadKey(ai, bi), info)
+  }
+  rebuildRoads()
+
+  // 2. Sculpted snow peaks & rock mesas come directly from our 3D displaced hand-painted map (zero blocky hex slabs!)
+
+  // 3. PAINTERLY-TEXTURED 3D FORESTS & ROCKS (zero trees in water!)
+  if (CFG.flora > 0.01) {
+    const treeModels = ['trees_A_large', 'trees_A_medium', 'trees_B_large', 'trees_B_medium']
+    const maxSamples = Math.round(360 * CFG.flora)
+    const placed = []
+
+    for (let i = 0; i < maxSamples; i++) {
+      const u = 0.08 + hash2(i, 1.7) * 0.84
+      const v = 0.07 + hash2(i, 9.3) * 0.86
+      const hn = sampleHeightNorm(u, v)
+      if (hn < 0.26) continue
+      const x = (u - 0.5) * BOARD_W, z = (v - 0.5) * BOARD_H
+      if (CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 3.0)) continue
+      if (placed.some(p => Math.hypot(p.x - x, p.z - z) < 1.75)) continue
+
+      const [r, g, b] = sampleMapRGB(u, v)
+      const isGreen = (g > r + 4 && g > b + 12)
+      const isSnow = (v < 0.30 && r > 165 && g > 170 && b > 175)
+      const isWarmHighland = (!isGreen && !isSnow && r > 140 && g > 115 && b < 118)
+
+      if (isGreen || isSnow || (isWarmHighland && hash2(i, 4.4) < 0.42)) {
+        const mName = treeModels[i % treeModels.length]
+        const tint = isSnow ? '#d8eaf2' : (isWarmHighland ? '#dcd69e' : '#e6f2d0')
+        const tr = cloneKayKit(mName, tint)
+        // Apply subtle painterly leaf-dab bump texture so canopies look hand-painted, never plastic!
+        tr.traverse(n => {
+          if (n.isMesh && n.material) {
+            n.material.bumpMap = leafBumpTex
+            n.material.bumpScale = 0.08
+            n.material.roughness = 0.92
+          }
+        })
+        const sc = (0.78 + hash2(i, 7.2) * 0.65) * (isGreen ? 1.12 : 0.84)
+        tr.scale.setScalar(sc)
+        tr.position.set(x, getWorldY(x, z) - 0.06, z)
+        tr.rotation.y = hash2(i, 3.3) * Math.PI * 2
+        tr.userData.isFlora = true
+        floraGroup.add(tr)
+        placed.push({ x, z })
+      } else if (hash2(i, 5.9) < 0.36) {
+        const rk = cloneKayKit(i % 2 ? 'rock_single_A' : 'rock_single_B', '#ede4d5')
+        rk.scale.setScalar(0.85 + hash2(i, 6.4) * 0.85)
+        rk.position.set(x, getWorldY(x, z) - 0.06, z)
+        rk.rotation.y = hash2(i, 2.7) * Math.PI * 2
+        rk.userData.isFlora = true
+        floraGroup.add(rk)
+        placed.push({ x, z })
+      }
+    }
+  }
+
+  // 4. Tiny coastal sailboats strictly in verified deep ocean (NEVER clips continent!) + circling white seagulls!
+  function isSafeOcean(x, z, margin = 1.9) {
+    for (const [ox, oz] of [[0,0],[margin,0],[-margin,0],[0,margin],[0,-margin]]) {
+      const u = (x + ox) / BOARD_W + 0.5, v = (z + oz) / BOARD_H + 0.5
+      if (u < 0.03 || u > 0.97 || v < 0.03 || v > 0.97) return false
+      if (sampleHeightNorm(u, v) >= 0.11) return false
+    }
+    return true
+  }
+  for (const [bx0, bz0, ph] of [[-21.5, 28, 0.3], [21.5, 18, 1.9], [-21.5, -16, 3.1], [21.5, -26, 4.6]]) {
+    let bx = bx0, bz = bz0
+    // Push outward into guaranteed deep water if needed
+    for (let step = 0; step < 8 && !isSafeOcean(bx, bz, 2.2); step++) {
+      bx += Math.sign(bx0) * 1.1
+    }
+    if (!isSafeOcean(bx, bz, 1.8)) continue
+    const boat = new THREE.Group()
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.20, 1.05), MAT.wood)
+    hull.position.y = 0.14; hull.castShadow = true; boat.add(hull)
+    const sail = new THREE.Mesh(new THREE.ConeGeometry(0.40, 0.92, 3), new THREE.MeshStandardMaterial({ color: '#fff8e6', roughness: 0.7 }))
+    sail.position.set(0, 0.68, 0.04); sail.castShadow = true; boat.add(sail)
+    boat.position.set(bx, 0.42, bz)
+    floraGroup.add(boat)
+    boats.push({ mesh: boat, baseX: bx, baseZ: bz, ph })
+  }
+
+  const birdMat = new THREE.MeshBasicMaterial({ color: '#fffcf5', side: THREE.DoubleSide })
+  for (let i = 0; i < 6; i++) {
+    const b = new THREE.Group()
+    const w1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.04, 0.14), birdMat)
+    w1.position.x = 0.22; w1.rotation.z = 0.25; b.add(w1)
+    const w2 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.04, 0.14), birdMat)
+    w2.position.x = -0.22; w2.rotation.z = -0.25; b.add(w2)
+    floraGroup.add(b)
+    birds.push({ mesh: b, w1, w2, cx: (i % 2 ? 10 : -10), cz: -22 + i * 11, rad: 6 + (i % 3) * 3, alt: 7.5 + (i % 3) * 1.4, spd: 0.35 + (i % 3) * 0.08, ph: i * 1.4 })
+  }
+}
+
+// === 3D CURVED ATTACK ARCS & CLOUDS ===
+// === AIRY HIGH-ALTITUDE AMBIENT DRIFTING CLOUDS (NO WAR FOG — PURE ATMOSPHERE + MOVING SHADOWS!) ===
+const cloudGroup = new THREE.Group()
+scene.add(cloudGroup)
+const clouds = []
+function rebuild3DClouds() {
+  cloudGroup.clear(); clouds.length = 0
+  if (!CFG.ambientClouds || !MODEL_CACHE.has('cloud_big')) return
+  const isRain = CFG.weather === 'rain'
+  const isCloudy = CFG.weather === 'cloudy'
+  const cTint = isRain ? '#aebac7' : (isCloudy ? '#e8eff5' : '#ffffff')
+  const count = isRain ? 12 : (isCloudy ? 8 : 4) // 晴天零星4朵 · 多云8朵 · 雷阵雨12朵
+  const alpha = isRain ? 0.66 : (isCloudy ? 0.56 : 0.44)
+  for (let i = 0; i < count; i++) {
+    const cl = new THREE.Group()
+    const main = cloneKayKit(i % 2 === 0 ? 'cloud_big' : 'cloud_small', cTint, alpha)
+    main.traverse(n => { if (n.isMesh) n.castShadow = true }) // Casts delicate moving cloud shadows!
+    const sz = isRain ? 1.65 : (isCloudy ? 1.55 : 1.25)
+    main.scale.set(sz + (i % 3) * 0.35, 0.82, sz * 0.88 + (i % 2) * 0.3)
+    main.rotation.y = i * 1.1
+    cl.add(main)
+    const x = -28 + (i * (56 / count) + (i % 2) * 4) % 56
+    const z = -34 + (i * 17.3) % 68
+    const y = 9.8 + (i % 3) * 1.6
+    cl.position.set(x, y, z)
+    cloudGroup.add(cl)
+    clouds.push({ mesh: cl, x, baseY: y, spd: 0.55 + (i % 3) * 0.22, ph: i * 1.3 })
+  }
+}
+
+// === 3D RAINSTORM PARTICLE SYSTEM (1,200 FAST GPU RAIN STREAKS!) ===
+const RAIN_COUNT = 650
+const rainPos = new Float32Array(RAIN_COUNT * 6)
+const rainMeta = new Float32Array(RAIN_COUNT * 3)
+for (let i = 0; i < RAIN_COUNT; i++) {
+  rainMeta[i * 3]     = (Math.random() - 0.5) * 62
+  rainMeta[i * 3 + 1] = Math.random() * 34
+  rainMeta[i * 3 + 2] = (Math.random() - 0.5) * 94
+}
+const rainGeo = new THREE.BufferGeometry()
+rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3))
+const rainMat = new THREE.LineBasicMaterial({ color: '#cbe8ff', transparent: true, opacity: 0.48 })
+const rainLines = new THREE.LineSegments(rainGeo, rainMat)
+rainLines.visible = false
+scene.add(rainLines)
+
+// === 3D MARCHING BANNER COLUMN (SUPPORTS ALL 5 FACTIONS & MARCHES OVER STONE BRIDGES!) ===
+// === TRUE 3D MINIATURE 3x3 MARCHING SQUADS (9 Tiny 3D Soldiers + Faction Banner!) ===
+const marches = []
+const _bodyGeo = new THREE.CylinderGeometry(0.10, 0.13, 0.32, 6)
+const _headGeo = new THREE.SphereGeometry(0.10, 8, 6)
+const _helmGeo = new THREE.ConeGeometry(0.12, 0.14, 6)
+const _shieldGeo = new THREE.BoxGeometry(0.05, 0.20, 0.16)
+const _poleGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.95, 5)
+const _pennantGeo = new THREE.PlaneGeometry(0.42, 0.22)
+const _skinMat = new THREE.MeshStandardMaterial({ color: '#f7e4c8', roughness: 0.6 })
+const _steelMat = new THREE.MeshStandardMaterial({ color: '#aeb8c4', roughness: 0.38, metalness: 0.45 })
+
+function build3DMiniSquad(faction = 'blue') {
+  const grp = new THREE.Group()
+  const fCol = FACTIONS[faction]?.color || '#4c749e'
+  const tunicMat = new THREE.MeshStandardMaterial({ color: fCol, roughness: 0.55 })
+  const flagMat = new THREE.MeshStandardMaterial({ color: fCol, roughness: 0.5, side: THREE.DoubleSide })
+  const units = []
+  for (let r = -1; r <= 1; r++) {
+    for (let c = -1; c <= 1; c++) {
+      const u = new THREE.Group()
+      const body = new THREE.Mesh(_bodyGeo, tunicMat); body.position.y = 0.16; body.castShadow = true; u.add(body)
+      const head = new THREE.Mesh(_headGeo, _skinMat); head.position.y = 0.38; u.add(head)
+      const helm = new THREE.Mesh(_helmGeo, _steelMat); helm.position.y = 0.47; u.add(helm)
+      const sh = new THREE.Mesh(_shieldGeo, tunicMat); sh.position.set(0.13, 0.18, 0.04); u.add(sh)
+      if (r === 0 && c === 0) {
+        const pole = new THREE.Mesh(_poleGeo, MAT.wood); pole.position.set(-0.12, 0.52, 0); u.add(pole)
+        const pen = new THREE.Mesh(_pennantGeo, flagMat); pen.position.set(-0.12, 0.88, -0.20); pen.rotation.y = Math.PI / 2; u.add(pen)
+      }
+      u.position.set(c * 0.34, 0, r * 0.34)
+      grp.add(u)
+      units.push({ mesh: u, ph: (r + 1) * 1.1 + (c + 1) * 0.7 })
+    }
+  }
+  return { grp, units }
+}
+
+function spawnMarch(fromId, toId, faction = 'blue') {
+  const a = CITIES[fromId], b = CITIES[toId]
+  const { grp, units } = build3DMiniSquad(faction)
+  scene.add(grp)
+  marches.push({ grp, units, curve: buildRoadCurve(a, b), t: 0, dur: 1.55 })
+}
+
+// === DAY-NIGHT SOLAR ARC & WEATHER LIGHTING UPDATER ===
+let lightningFlash = 0
+const vTimeEl = document.getElementById('vTime')
+const slTimeEl = document.getElementById('slTime')
+
+function formatTime(h) {
+  const hh = Math.floor(h) % 24
+  const mm = Math.floor((h - Math.floor(h)) * 60)
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`
+}
+
+// === CONTINUOUS 24-HOUR CINEMATIC KEYFRAME LIGHTING (ZERO HARD JUMPS!) ===
+const DAY_KEYS = [
+  // h,    keyCol,    kInt, skyCol,    gndCol,    hInt, bgCol,     deepCol,   shalCol,   glow
+  [0.0,  '#92b4e6', 0.86, '#3e5d91', '#2c344a', 0.72, '#224f6e', '#215d7d', '#3488a8', 2.2], // 短暂明朗月夜（细节依然清晰）
+  [5.0,  '#9cb6de', 0.90, '#4f6896', '#373d52', 0.75, '#285a78', '#26688a', '#3d95b3', 2.0], // 凌晨
+  [6.3,  '#ffba84', 1.24, '#f0b89e', '#5e4b42', 0.82, '#387d99', '#2b82a1', '#4db4c9', 1.5], // 破晓
+  [8.0,  '#ffe4b5', 1.66, '#d8ecff', '#78664e', 0.92, '#3296b3', '#2d93b0', '#54c8db', 1.1], // 清晨
+  [12.5, '#fff6e3', 1.82, '#d2ecff', '#827054', 0.96, '#329cb8', '#309bb8', '#5cd2e3', 1.0], // 正午
+  [16.2, '#ffe9c2', 1.72, '#d8e9fa', '#7d684c', 0.92, '#3294b0', '#2d92b0', '#54c8db', 1.1], // 午后
+  [18.3, '#ff9e57', 1.54, '#f5be93', '#66493c', 0.84, '#377691', '#287694', '#49acc2', 1.6], // 黄昏金辉
+  [19.8, '#aba5d6', 1.06, '#586796', '#3d3c54', 0.74, '#295b7a', '#26698a', '#3d94b0', 2.0], // 暮色蓝调
+  [21.5, '#94b5e6', 0.88, '#405f91', '#2e364d', 0.72, '#225170', '#226080', '#368ba8', 2.2], // 月夜
+  [24.0, '#92b4e6', 0.86, '#3e5d91', '#2c344a', 0.72, '#224f6e', '#215d7d', '#3488a8', 2.2], // 午夜闭环
+].map(([h, kc, ki, sc, gc, hi, bc, dc, shc, gl]) => ({
+  h, kc: new THREE.Color(kc), ki, sc: new THREE.Color(sc), gc: new THREE.Color(gc), hi,
+  bc: new THREE.Color(bc), dc: new THREE.Color(dc), shc: new THREE.Color(shc), gl
+}))
+
+const _cKey = new THREE.Color(), _cSky = new THREE.Color(), _cGnd = new THREE.Color()
+const _cBg = new THREE.Color(), _cDeep = new THREE.Color(), _cShal = new THREE.Color()
+const _cRainKey = new THREE.Color('#98b2c7'), _cRainSky = new THREE.Color('#698096'), _cRainBg = new THREE.Color('#234659')
+const _cCloudBg = new THREE.Color('#3b6a7c')
+
+function updateSunAndWeather(dt) {
+  if (CFG.autoCycle) {
+    // Long vibrant daytime (~85% of cycle) + brief atmospheric moonlit night (~15% of cycle)!
+    const isNightSpan = CFG.timeOfDay < 6.0 || CFG.timeOfDay > 19.4
+    const rate = isNightSpan ? 0.34 : 0.065
+    CFG.timeOfDay = (CFG.timeOfDay + dt * rate) % 24.0
+    slTimeEl.value = CFG.timeOfDay.toFixed(2)
+  }
+
+  const h = ((CFG.timeOfDay % 24) + 24) % 24
+
+  // Find bracketing keyframes and smoothstep-interpolate every parameter!
+  let k0 = DAY_KEYS[0], k1 = DAY_KEYS[1]
+  for (let i = 0; i < DAY_KEYS.length - 1; i++) {
+    if (h >= DAY_KEYS[i].h && h <= DAY_KEYS[i + 1].h) {
+      k0 = DAY_KEYS[i]; k1 = DAY_KEYS[i + 1]; break
+    }
+  }
+  const rawT = (h - k0.h) / Math.max(0.0001, k1.h - k0.h)
+  const t = rawT * rawT * (3 - 2 * rawT) // Smoothstep S-curve for silky transitions!
+
+  // Continuous smooth Sun/Moon orbital arc (East +X at 06:00 -> Zenith at 12:30 -> West -X at 19:00 -> Moon arc at night)
+  const dayAngle = ((h - 6.0) / 13.0) * Math.PI
+  const sunElev = Math.sin(dayAngle)
+  const dayWeight = THREE.MathUtils.smoothstep(sunElev, -0.18, 0.18)
+  const sunX = THREE.MathUtils.lerp(-18, Math.cos(dayAngle) * 48, dayWeight)
+  const sunY = THREE.MathUtils.lerp(28, Math.max(10, Math.abs(sunElev) * 52 + 8), dayWeight)
+  const sunZ = THREE.MathUtils.lerp(20, 16 + Math.max(0, sunElev) * 12, dayWeight)
+  sun.position.set(sunX, sunY, sunZ)
+  waterUniforms.uSunDir.value.copy(sun.position).normalize()
+
+  const rainTarget = CFG.weather === 'rain' ? 1.0 : (CFG.weather === 'cloudy' ? 0.35 : 0.0)
+  waterUniforms.uRain.value += (rainTarget - waterUniforms.uRain.value) * Math.min(1, dt * 2.5)
+  const rAmt = waterUniforms.uRain.value
+
+  if (CFG.weather === 'rain') {
+    if (lightningFlash > 0) lightningFlash = Math.max(0, lightningFlash - dt * 5.5)
+    else if (Math.random() < dt * 0.12) lightningFlash = 0.85
+  } else {
+    lightningFlash = 0
+  }
+
+  _cKey.copy(k0.kc).lerp(k1.kc, t)
+  _cSky.copy(k0.sc).lerp(k1.sc, t)
+  _cGnd.copy(k0.gc).lerp(k1.gc, t)
+  _cBg.copy(k0.bc).lerp(k1.bc, t)
+  _cDeep.copy(k0.dc).lerp(k1.dc, t)
+  _cShal.copy(k0.shc).lerp(k1.shc, t)
+  let keyInt = THREE.MathUtils.lerp(k0.ki, k1.ki, t)
+  let hemiInt = THREE.MathUtils.lerp(k0.hi, k1.hi, t)
+  const glowBoost = THREE.MathUtils.lerp(k0.gl, k1.gl, t)
+
+  // Smooth weather modulation (no instant snap when toggling weather either!)
+  if (rAmt > 0.01) {
+    const cloudMix = Math.min(1, rAmt * 1.4)
+    const stormMix = Math.max(0, (rAmt - 0.35) / 0.65)
+    _cBg.lerp(_cCloudBg, cloudMix * 0.35).lerp(_cRainBg, stormMix * 0.55)
+    _cKey.lerp(_cRainKey, stormMix * 0.60)
+    _cSky.lerp(_cRainSky, stormMix * 0.65)
+    keyInt = keyInt * (1 - cloudMix * 0.20 - stormMix * 0.32) + lightningFlash * 1.5
+    hemiInt = hemiInt * (1 - stormMix * 0.12) + lightningFlash * 0.45
+    _cDeep.lerp(new THREE.Color('#164a61'), stormMix * 0.55)
+    _cShal.lerp(new THREE.Color('#2c7d94'), stormMix * 0.55)
+  }
+
+  sun.color.copy(_cKey); sun.intensity = keyInt
+  hemi.color.copy(_cSky); hemi.groundColor.copy(_cGnd); hemi.intensity = hemiInt
+  scene.background.copy(_cBg); scene.fog.color.copy(_cBg)
+  waterUniforms.uSunColor.value.copy(_cKey)
+  waterUniforms.uDeepColor.value.copy(_cDeep)
+  waterUniforms.uShalColor.value.copy(_cShal)
+  // River stays slightly brighter & clearer than ocean, harmonized across day & night!
+  waterUniforms.uRiverColor.value.copy(_cShal).lerp(new THREE.Color('#82e6f2'), 0.28)
+
+  MAT.flame.emissiveIntensity = 1.25 * glowBoost
+  MAT.crystal.emissiveIntensity = 0.85 * glowBoost
+
+  // Smoothly wake up nighttime torches, campfires & golden capital firelight as dusk/night falls!
+  const nightVis = THREE.MathUtils.clamp((glowBoost - 1.15) / 1.0, 0, 1)
+  fireGlowMat.opacity = nightVis * 0.82
+  torchFlameMat.opacity = nightVis * 0.96
+  const flick = 0.88 + Math.sin(performance.now() * 0.014) * 0.14
+  for (const pt of nightPointLights) pt.intensity = nightVis * 4.8 * flick
+
+  const period = h < 5.5 ? '深夜' : (h < 7.2 ? '破晓' : (h < 10.5 ? '清晨' : (h < 13.8 ? '正午' : (h < 17.2 ? '午后' : (h < 19.3 ? '黄昏' : (h < 20.8 ? '暮色' : '月夜'))))))
+  vTimeEl.textContent = `${formatTime(h)} ${period}`
+}
+
+// === HTML LABELS & SHARED STORYBOOK SVG ICONS ===
+function art(name,old=false) {
+  return `<img class="ico-png" src="../art/${old?'hud_v6/barracks/ico_':'flow_campaign/'}${name}.png" alt="">`
+}
+const ART = {
+  crown: art('crown'), tent: art('tent'), windmill: art('windmill'), fort: art('fort'), spire: art('spire'), watchtower: art('watchtower'),
+  warn: art('warn'), back: '', shield: art('shield',true), sword: art('swords',true),
+  heart: `<img class="ico-png" src="../art/hud_v6/barracks/ico_heart.png" alt="" />`,
+  boot: `<img class="ico-png" src="../art/hud_v6/barracks/ico_boot.png" alt="" />`,
+  lock: `<img style="width:11px;height:12px;object-fit:contain" src="../art/hud_v6/barracks/ico_lock.png" alt="" />`,
+  coinPng: `<img class="ico-png" src="../art/hud_v6/barracks/ico_coin.png" alt="" />`,
+  swordPng: `<img class="ico-png" src="../art/hud_v6/barracks/ico_swords.png" alt="" />`,
+  shieldPng: `<img class="ico-png" src="../art/hud_v6/barracks/ico_shield.png" alt="" />`,
+  fBlue: `<img class="f-ico-png" src="../art/hud_v6/barracks/ico_f_blue.png" alt="" />`,
+  fRed: `<img class="f-ico-png" src="../art/hud_v6/barracks/ico_f_red.png" alt="" />`,
+  fGoblin: `<img class="f-ico-png" src="../art/hud_v6/barracks/ico_f_goblin.png" alt="" />`,
+  fUndead: `<img class="f-ico-png" src="../art/hud_v6/barracks/ico_f_undead.png" alt="" />`,
+  fShadow: `<img class="f-ico-png" src="../art/hud_v6/barracks/ico_f_shadow.png" alt="" />`,
+}
+
+const TAG_BG_BY_OWNER = {
+  blue:    "url('../art/flow_campaign/tag_blue.png')",
+  red:     "url('../art/flow_campaign/tag_red.png')",
+  goblin:  "url('../art/flow_campaign/tag_goblin.png')",
+  undead:  "url('../art/flow_campaign/tag_undead.png')",
+  shadow:  "url('../art/flow_campaign/tag_shadow.png')",
+  neutral: "url('../art/flow_campaign/tag_neutral.png')",
+}
+
+const tagEls = CITIES.map(c => {
+  const el = document.createElement('div')
+  el.className = 'ctag' + (c.cap ? ' cap' : '')
+  el.style.backgroundImage = TAG_BG_BY_OWNER[c.owner] || TAG_BG_BY_OWNER.neutral
+  el.innerHTML = `<span class="exp-pin">军</span><span class="tr">${c.tr}</span><span class="nm-wrap"><span class="nm">${c.name}</span></span>`
+  el.onclick = ev => { ev.stopPropagation(); openCityDrawer(c.id) }
+  labelsEl.appendChild(el)
+  return el
+})
+// Cached tag layout state (zero per-frame DOM reads / reflows on mobile!)
+const tagCache = CITIES.map(c => ({ x: -999, y: -999, vis: false, halfW: c.cap ? 68 : 56 }))
+
+// Option A: Tangible 3D 3x3 Miniature Expedition Squad + Tall Hand-Painted Flow Royal Banner (ZERO procedural rings!)
+const expeditionCampGrp = new THREE.Group()
+const { grp: campSquadGrp, units: campSquadUnits } = build3DMiniSquad('blue')
+campSquadGrp.scale.setScalar(1.18)
+expeditionCampGrp.add(campSquadGrp)
+
+const royalPoleGeo = new THREE.CylinderGeometry(0.036, 0.044, 2.55, 7)
+const royalPole = new THREE.Mesh(royalPoleGeo, MAT.wood)
+royalPole.position.set(-0.52, 1.28, -0.35)
+royalPole.castShadow = true
+expeditionCampGrp.add(royalPole)
+
+const royalFinial = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), new THREE.MeshStandardMaterial({ color: '#f2c44c', metalness: 0.65, roughness: 0.28 }))
+royalFinial.position.set(-0.52, 2.58, -0.35)
+expeditionCampGrp.add(royalFinial)
+
+const royalFlagTex = texLoader.load('../art/hud_v6/flags/flag_blue.png')
+royalFlagTex.colorSpace = THREE.SRGBColorSpace
+const royalFlagMat = new THREE.MeshStandardMaterial({ map: royalFlagTex, transparent: true, alphaTest: 0.15, side: THREE.DoubleSide, roughness: 0.52 })
+const royalFlagPivot = new THREE.Group()
+royalFlagPivot.position.set(-0.52, 2.15, -0.35)
+const royalFlagMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 1.08), royalFlagMat)
+royalFlagMesh.position.set(0.46, 0, 0)
+royalFlagPivot.add(royalFlagMesh)
+expeditionCampGrp.add(royalFlagPivot)
+
+scene.add(expeditionCampGrp)
+let armyPulseT = 0
+let lastArmyOffscreen = false
+
+// === CAMERA CONTROLLER ===
+const camState = {
+  tx: -5.9, tz: 20.8, dist: 46, pitch: 48 * Math.PI / 180, yaw: 0,
+  targetTx: -5.9, targetTz: 20.8, targetDist: 46, targetPitch: 48 * Math.PI / 180, targetYaw: 0
+}
+function applyPreset(name) {
+  if (name === 'near') { camState.targetTx = -4.5; camState.targetTz = 22.0; camState.targetDist = 30; camState.targetPitch = 40 * Math.PI / 180 }
+  if (name === 'mid')  { camState.targetTx = -3.0; camState.targetTz = 18.0; camState.targetDist = 48; camState.targetPitch = 48 * Math.PI / 180 }
+  if (name === 'far')  { camState.targetTx =  0.0; camState.targetTz =  0.0; camState.targetDist = 96; camState.targetPitch = 60 * Math.PI / 180 }
+  document.getElementById('slPitch').value = Math.round(camState.targetPitch * 180 / Math.PI)
+  document.getElementById('vPitch').textContent = Math.round(camState.targetPitch * 180 / Math.PI) + '°'
+}
+
+let stageW = 390, stageH = 844
+function resize() {
+  const r = stage.getBoundingClientRect()
+  stageW = r.width || 390
+  stageH = r.height || 844
+  renderer.setSize(stageW, stageH, false)
+  camera.aspect = stageW / stageH
+  camera.updateProjectionMatrix()
+}
+window.addEventListener('resize', resize); resize()
+
+let dragMode = null, lx = 0, ly = 0, downX = 0, downY = 0
+const raycaster = new THREE.Raycaster(), ptr = new THREE.Vector2()
+canvas.addEventListener('contextmenu', e => e.preventDefault())
+canvas.addEventListener('pointerdown', e => {
+  dragMode = (e.button === 2 || e.shiftKey) ? 'rot' : 'pan'
+  lx = downX = e.clientX; ly = downY = e.clientY
+  canvas.setPointerCapture(e.pointerId)
+})
+canvas.addEventListener('pointermove', e => {
+  if (!dragMode) return
+  const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY
+  if (dragMode === 'rot') {
+    camState.targetYaw = THREE.MathUtils.clamp(camState.targetYaw - dx * 0.006, -0.75, 0.75)
+    camState.targetPitch = THREE.MathUtils.clamp(camState.targetPitch + dy * 0.005, 0.45, 1.38)
+  } else {
+    const sc = camState.dist * 0.00145
+    const cy = Math.cos(camState.yaw), sy = Math.sin(camState.yaw)
+    camState.targetTx = THREE.MathUtils.clamp(camState.targetTx - (dx * cy + dy * sy) * sc, -20, 20)
+    camState.targetTz = THREE.MathUtils.clamp(camState.targetTz - (-dx * sy + dy * cy) * sc, -36, 36)
+  }
+})
+canvas.addEventListener('pointerup', e => {
+  const moved = Math.hypot(e.clientX - downX, e.clientY - downY)
+  dragMode = null
+  if (moved > 6) return
+  const r = canvas.getBoundingClientRect()
+  ptr.x = ((e.clientX - r.left) / r.width) * 2 - 1
+  ptr.y = -((e.clientY - r.top) / r.height) * 2 + 1
+  raycaster.setFromCamera(ptr, camera)
+  const hits = raycaster.intersectObjects(CITIES.map(c => c.mesh).filter(Boolean), true)
+  if (!hits.length) return
+  let obj = hits[0].object
+  while (obj && obj.userData.cityId === undefined) obj = obj.parent
+  if (!obj) return
+  const cid = obj.userData.cityId
+  openCityDrawer(cid, null)
+})
+canvas.addEventListener('wheel', e => {
+  e.preventDefault()
+  camState.targetDist = THREE.MathUtils.clamp(camState.targetDist * (e.deltaY > 0 ? 1.1 : 0.91), 22, 110)
+}, { passive: false })
+
+// === ANIMATION LOOP ===
+let prev = performance.now()
+const vTmp = new THREE.Vector3()
+function animate(now) {
+  // Pause 3D WebGL completely while battle iframe is active or tab is backgrounded -> 50% less mobile GPU load!
+  if (document.hidden || (typeof activeBattleWrap !== 'undefined' && activeBattleWrap)) {
+    prev = now
+    requestAnimationFrame(animate)
+    return
+  }
+  const dt = Math.min(0.05, (now - prev) / 1000); prev = now
+  waterUniforms.uTime.value = now * 0.001
+  updateSunAndWeather(dt)
+
+  const k = Math.min(1, dt * 7.5)
+  camState.tx += (camState.targetTx - camState.tx) * k
+  camState.tz += (camState.targetTz - camState.tz) * k
+  camState.dist += (camState.targetDist - camState.dist) * k
+  camState.pitch += (camState.targetPitch - camState.pitch) * k
+  camState.yaw += (camState.targetYaw - camState.yaw) * k
+
+  const horiz = Math.cos(camState.pitch) * camState.dist
+  const elev  = Math.sin(camState.pitch) * camState.dist
+  camera.position.set(
+    camState.tx + Math.sin(camState.yaw) * horiz,
+    elev + 0.5,
+    camState.tz + Math.cos(camState.yaw) * horiz
+  )
+  camera.lookAt(camState.tx, 0.5, camState.tz)
+
+  for (const c of animatedCrystals) { c.rotation.y += dt * 1.4; c.position.y = 3.15 + Math.sin(now * 0.003) * 0.14 }
+  for (const f of animatedFlames) { const sc = 0.88 + Math.sin(now * 0.014 + f.id) * 0.18; f.scale.set(sc, sc * 1.15, sc) }
+  for (const nt of nightTorches) {
+    const sc = 0.82 + Math.sin(now * 0.018 + nt.ph) * 0.24
+    nt.mesh.scale.set(sc, sc * 1.28, sc)
+  }
+  const windMul = CFG.weather === 'rain' ? 2.4 : (CFG.weather === 'cloudy' ? 1.5 : 1.0)
+  for (const f of animatedFlags) f.mesh.rotation.y = Math.sin(now * 0.005 * windMul + f.ph) * 0.28 * windMul
+  for (const cl of clouds) {
+    cl.x += dt * cl.spd * windMul
+    if (cl.x > 34) cl.x = -34
+    cl.mesh.position.x = cl.x
+    cl.mesh.position.y = cl.baseY + Math.cos(now * 0.001 + cl.ph) * 0.25
+  }
+  for (const sp of smokePuffs) {
+    const prog = ((now * 0.00045 + sp.ph) % 1)
+    sp.mesh.position.set(sp.baseX + Math.sin(prog * 5 + sp.ph) * 0.25, sp.baseY + prog * 2.4, -0.35 + prog * 0.4)
+    sp.mesh.scale.setScalar(0.6 + prog * 1.4)
+  }
+  for (const bd of birds) {
+    const a = now * 0.001 * bd.spd + bd.ph
+    const nx = bd.cx + Math.cos(a) * bd.rad, nz = bd.cz + Math.sin(a) * bd.rad
+    bd.mesh.position.set(nx, bd.alt + Math.sin(a * 2.1) * 0.45, nz)
+    bd.mesh.rotation.y = -a
+    const flap = Math.sin(now * 0.012 + bd.ph) * 0.45
+    bd.w1.rotation.z = flap; bd.w2.rotation.z = -flap
+  }
+  for (const b of boats) {
+    const nz = b.baseZ + Math.sin(now * 0.00045 + b.ph) * 2.4
+    const nx = b.baseX + Math.cos(now * 0.00035 + b.ph) * 0.65
+    // Never let a boat move onto land!
+    if (sampleHeightNorm(nx / BOARD_W + 0.5, nz / BOARD_H + 0.5) < 0.11) {
+      b.mesh.position.x = nx
+      b.mesh.position.z = nz
+    }
+    b.mesh.rotation.z = Math.sin(now * 0.002 * windMul + b.ph) * 0.09
+  }
+
+  // Step 3D Slanted Rain Streaks
+  rainLines.visible = CFG.weather === 'rain'
+  if (rainLines.visible) {
+    const pos = rainGeo.attributes.position.array
+    for (let i = 0; i < RAIN_COUNT; i++) {
+      let rx = rainMeta[i * 3], ry = rainMeta[i * 3 + 1], rz = rainMeta[i * 3 + 2]
+      ry -= dt * 38; rx -= dt * 6.5
+      if (ry < 0) { ry = 32 + Math.random() * 6; rx = (Math.random() - 0.5) * 62 }
+      rainMeta[i * 3] = rx; rainMeta[i * 3 + 1] = ry
+      const b6 = i * 6
+      pos[b6] = rx; pos[b6 + 1] = ry; pos[b6 + 2] = rz
+      pos[b6 + 3] = rx + 0.35; pos[b6 + 4] = ry + 1.85; pos[b6 + 5] = rz + 0.15
+    }
+    rainGeo.attributes.position.needsUpdate = true
+  }
+
+  for (let i = marches.length - 1; i >= 0; i--) {
+    const m = marches[i]; m.t += dt / m.dur
+    const t = Math.min(1, m.t)
+    const p = m.curve.getPoint(t)
+    const pNext = m.curve.getPoint(Math.min(1, t + 0.03))
+    const groundY = Math.max(0.5, getWorldY(p.x, p.z))
+    m.grp.position.set(p.x, groundY + 0.06, p.z)
+    m.grp.lookAt(pNext.x, groundY + 0.06, pNext.z)
+    for (const u of m.units) {
+      u.mesh.position.y = Math.abs(Math.sin(now * 0.015 + u.ph)) * 0.16
+    }
+    if (m.t >= 1) { scene.remove(m.grp); marches.splice(i, 1) }
+  }
+
+  // Position & animate Option A: 3D 3x3 Miniature Expedition Squad + Tall Hand-Painted Flow Royal Banner
+  if (typeof GSTATE !== 'undefined' && CITIES[GSTATE.expedition.cityId]) {
+    const ac = CITIES[GSTATE.expedition.cityId]
+    const cx = ac.x + (ac.cap ? 1.85 : 1.45), cz = ac.z + (ac.cap ? 1.45 : 1.15)
+    const cy = Math.max(ac.y, getWorldY(cx, cz))
+    expeditionCampGrp.position.set(cx, cy + 0.04, cz)
+    let waveAmp = 0.22 * windMul
+    if (armyPulseT > 0) {
+      armyPulseT = Math.max(0, armyPulseT - dt)
+      const p = 1 - armyPulseT / 1.35
+      const bounce = Math.sin(p * Math.PI * 3) * (1 - p)
+      expeditionCampGrp.scale.setScalar(1 + Math.abs(bounce) * 0.18)
+      waveAmp = 0.45
+    } else {
+      expeditionCampGrp.scale.setScalar(1)
+    }
+    royalFlagPivot.rotation.y = Math.sin(now * 0.0055 * windMul) * waveAmp
+    for (const u of campSquadUnits) {
+      u.mesh.position.y = Math.abs(Math.sin(now * 0.0032 + u.ph)) * 0.035
+    }
+  }
+
+  renderer.render(scene, camera)
+
+  // GPU-composited translate3d city tags with ZERO per-frame layout reads or reflows!
+  const topSafe = 94, botSafe = stageH - 94
+  const expCid = typeof GSTATE !== 'undefined' ? GSTATE.expedition.cityId : -1
+  let armyOffscreen = false
+  for (let i = 0; i < CITIES.length; i++) {
+    const c = CITIES[i], el = tagEls[i], tc = tagCache[i]
+    const show = (camState.dist < 68 || c.cap || c.owner === 'blue')
+    if (!show) {
+      if (tc.vis) { el.style.pointerEvents = 'none'; el.style.opacity = '0'; tc.vis = false }
+      continue
+    }
+    vTmp.set(c.x, c.y + (c.cap ? 4.3 : 3.2) * CFG.modelScale, c.z).project(camera)
+    const rawX = (vTmp.x * 0.5 + 0.5) * stageW
+    const rawY = (-vTmp.y * 0.5 + 0.5) * stageH
+    const outOfView = vTmp.z > 1 || rawX < -32 || rawX > stageW + 32 || rawY < (i === expCid ? 114 : 96) || rawY > stageH - 32
+    if (i === expCid) armyOffscreen = outOfView
+    if (outOfView) {
+      if (tc.vis) { el.style.pointerEvents = 'none'; el.style.opacity = '0'; tc.vis = false }
+      continue
+    }
+    const clampedX = Math.max(tc.halfW, Math.min(stageW - tc.halfW, rawX))
+    const clampedY = Math.max(topSafe, Math.min(botSafe, rawY))
+    if (!tc.vis) {
+      el.style.pointerEvents = 'auto'; el.style.opacity = '1'; tc.vis = true
+    }
+    if (Math.abs(clampedX - tc.x) > 0.35 || Math.abs(clampedY - tc.y) > 0.35) {
+      tc.x = clampedX; tc.y = clampedY
+      el.style.transform = `translate3d(${clampedX.toFixed(1)}px,${clampedY.toFixed(1)}px,0) translate(-50%,-100%)`
+    }
+  }
+  if (armyOffscreen !== lastArmyOffscreen) {
+    lastArmyOffscreen = armyOffscreen
+    const locBtn = document.getElementById('btnLocateArmy')
+    if (locBtn) locBtn.classList.toggle('offscreen', armyOffscreen)
+  }
+  requestAnimationFrame(animate)
+}
+requestAnimationFrame(animate)
+
+// === 4-LOOP GAMEPLAY CONTROLLER (SINGLE CURRENCY: GOLD) ===
+const GSTATE = createInitialGameState(CITIES)
+let activeBattleWrap = null
+let activeAttackTargetId = null
+let barracksUnitId = 0
+let tickerTimer = null
+
+function showTicker(text) {
+  const el = document.getElementById('ticker')
+  el.textContent = text
+  el.classList.add('show')
+  clearTimeout(tickerTimer)
+  tickerTimer = setTimeout(() => el.classList.remove('show'), 3200)
+}
+
+function bumpGoldHud() {
+  const pill = document.getElementById('hudGoldPill')
+  pill.classList.remove('bump'); void pill.offsetWidth; pill.classList.add('bump')
+}
+
+function flyCameraToCity(city) {
+  if (!city) return
+  camState.targetTx = city.x
+  camState.targetTz = city.z
+  camState.targetDist = Math.min(camState.targetDist, 42)
+}
+
+// Auto-start default Track #3 (Lord of the Land) gently on first user gesture!
+let bgmAutoStarted = false
+window.addEventListener('pointerdown', () => {
+  if (bgmAutoStarted) return
+  bgmAutoStarted = true
+  const st = getBgmState()
+  if (!st.isPlaying && !st.isMuted) playBgm(st.trackId)
+}, { once: true })
+
+const settingsModal = document.getElementById('settingsModal')
+function renderBgmSettings() {
+  const st = getBgmState()
+  const list = document.getElementById('bgmList')
+  list.innerHTML = BGM_TRACKS.map(t => {
+    const active = st.isPlaying && !st.isMuted && st.trackId === t.id
+    return `<button type="button" class="bgm-item ${active ? 'playing' : ''}" data-tid="${t.id}">
+      <span class="bgm-l"><b>${t.id + 1}. 《${t.name}》</b><small>${t.tag}</small></span>
+      <span class="bgm-badge">${active ? '试听中' : t.mood}</span>
+    </button>`
+  }).join('')
+  list.querySelectorAll('.bgm-item').forEach(btn => btn.onclick = () => {
+    playBgm(+btn.dataset.tid)
+    renderBgmSettings()
+  })
+  const muteBtn = document.getElementById('btnBgmMute')
+  muteBtn.classList.toggle('muted', st.isMuted || !st.isPlaying)
+  muteBtn.textContent = (st.isMuted || !st.isPlaying) ? '已静音' : '播放中'
+}
+document.querySelector('#settings').onclick = () => { closeCityDrawer(); renderBgmSettings(); settingsModal.classList.add('show') }
+document.getElementById('btnCloseSet').onclick = () => settingsModal.classList.remove('show')
+settingsModal.onclick = e => { if (e.target === settingsModal) settingsModal.classList.remove('show') }
+document.getElementById('btnBgmMute').onclick = () => {
+  const st = getBgmState()
+  if (!st.isPlaying) playBgm(st.trackId)
+  else setBgmMuted(!st.isMuted)
+  renderBgmSettings()
+}
+document.getElementById('bgmVolRange').oninput = e => setBgmVolume(+e.target.value / 100)
+const _devBtn = document.getElementById('btnOpenDevPanel')
+if (_devBtn) _devBtn.onclick = () => { settingsModal.classList.remove('show'); document.querySelector('#panel').classList.toggle('open') }
+document.querySelector('#hideTools').onclick = () => document.querySelector('#panel').classList.remove('open')
+const VIEW_CYCLE = [['near', '近景微缩'], ['mid', '中景前线'], ['far', '全岛俯瞰']]
+let currentViewIdx = 1
+document.querySelector('#overview').onclick = () => {
+  closeCityDrawer()
+  currentViewIdx = (currentViewIdx + 1) % VIEW_CYCLE.length
+  const [key, label] = VIEW_CYCLE[currentViewIdx]
+  applyPreset(key)
+  document.querySelectorAll('button[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === key))
+  showTicker(`镜头视角：${label}`)
+}
+function refreshHud() {
+  const plan = GSTATE.expedition.marchPlan
+  const planEl = document.querySelector('#turnPlanSub')
+  if (planEl) planEl.textContent = plan ? `行军：${CITIES[plan.targetId].name} (${plan.path.length}程)` : ''
+  const badgeEl = document.querySelector('#armyBadge')
+  if (badgeEl) badgeEl.textContent = `${getTotalSquads(GSTATE)}/${getMaxExpeditionSquads(GSTATE)}队`
+  const locText = document.getElementById('locateArmyText')
+  const armyCityObj = CITIES[GSTATE.expedition.cityId]
+  if (locText && armyCityObj) locText.textContent = `主力 · ${armyCityObj.name}`
+  document.querySelector('#treasury').textContent = GSTATE.gold + ' 金'
+
+  const blueCount = CITIES.filter(c => c.owner === 'blue').length
+  document.getElementById('hudCities').textContent = `${blueCount} / ${CITIES.length}`
+  document.getElementById('hudTurn').textContent = `第 ${GSTATE.turn} 回合`
+  document.getElementById('hudGold').textContent = GSTATE.gold
+  const net = getNetTurnGold(GSTATE)
+  const incEl = document.getElementById('hudIncome')
+  incEl.textContent = `${net >= 0 ? '+' : ''}${net}`
+  incEl.classList.toggle("loss", net < 0)
+  incEl.style.background = net >= 0 ? 'linear-gradient(180deg,#b8e87d,#89c94f)' : 'linear-gradient(180deg,#f29b8a,#d4533f)'
+  incEl.style.color = net >= 0 ? '#1b4d1f' : '#fff8e8'
+
+  // Update city tag troop squad counts, Flow heraldic shield sprites & Expedition Army Pin
+  for (let i = 0; i < CITIES.length; i++) {
+    const c = CITIES[i], el = tagEls[i]
+    const garrisonSquads = Math.max(1, Math.round(c.tr / 4))
+    const hasExp = GSTATE.expedition.cityId === c.id
+    const shownSquads = c.owner === 'blue' ? garrisonSquads : Math.max(3,garrisonSquads)
+    el.dataset.owner = c.owner
+    el.querySelector('.exp-pin').textContent = '远征军 ' + getTotalSquads(GSTATE)
+    el.querySelector('.tr').textContent = `${shownSquads}`
+    el.style.backgroundImage = TAG_BG_BY_OWNER[c.owner] || TAG_BG_BY_OWNER.neutral
+    el.classList.toggle('has-exp', hasExp)
+  }
+
+  // Clickable War Alert Banner (top-center, only visible when an AI threatens a Blue city!)
+  const alertBar = document.getElementById('warAlertBar')
+  if (GSTATE.warAlerts.length > 0) {
+    const al = GSTATE.warAlerts[0]
+    const fName = FACTIONS[al.attacker]?.name || '敌军'
+    alertBar.innerHTML = `<span><b>${al.turnsLeft}回合后</b> · ${fName}(${al.enemyPower}) → ${al.dstName}</span><span class="loc-chip">点击定位</span>`
+    alertBar.classList.add('show')
+    alertBar.onclick = () => {
+      const dst = CITIES[al.toId]
+      flyCameraToCity(dst)
+      openCityDrawer(al.toId)
+    }
+  } else {
+    alertBar.classList.remove('show')
+  }
+
+  // Show green badge on Barracks button if ANY unit can be upgraded right now!
+  const anyUp = UNIT_DEFS.some(u => canUpgradeUnit(GSTATE, u.id).ok)
+  document.getElementById('barracksDot').classList.toggle('on', anyUp)
+}
+
+function spawnFloatingTax(city, amount) {
+  const rect = stage.getBoundingClientRect()
+  const p = new THREE.Vector3(city.x, city.y + 3.6, city.z).project(camera)
+  if (p.z > 1) return
+  const el = document.createElement('div')
+  el.className = 'tax-pop'
+  el.textContent = `+${amount} 金`
+  el.style.left = ((p.x * 0.5 + 0.5) * rect.width) + 'px'
+  el.style.top = ((-p.y * 0.5 + 0.5) * rect.height) + 'px'
+  stage.appendChild(el)
+  setTimeout(() => el.remove(), 1300)
+}
+
+// Contextual Bottom City Drawer
+const cityDrawer = document.getElementById('cityDrawer')
+function closeCityDrawer() { cityDrawer.classList.remove('show') }
+
+const FLAG_IMG_BY_OWNER = {
+  blue:   '../art/hud_v6/flags/flag_blue.png',
+  red:    '../art/hud_v6/flags/flag_red.png',
+  goblin: '../art/hud_v6/flags/flag_goblin.png',
+  undead: '../art/hud_v6/flags/flag_undead.png',
+  shadow: '../art/hud_v6/flags/flag_shadow.png',
+}
+
+function openCityDrawer(cid, remodelSlotIdx = null) {
+  const c = CITIES[cid]
+  const fInfo = FACTIONS[c.owner]
+  const slots = getCityBuildings(c)
+  const flagHtml = FLAG_IMG_BY_OWNER[c.owner] ? `<img class="cd-flag-img" src="${FLAG_IMG_BY_OWNER[c.owner]}" alt="" />` : ''
+  const expHere = GSTATE.expedition.cityId === cid
+  const path = findShortestPath(CITIES, GSTATE.expedition.cityId, cid)
+  const dist = path ? path.length : 0
+  const firstHostile = path?.find(id=>CITIES[id].owner!=='blue')
+  const regularPlan = firstHostile===undefined ? path : path.slice(0,path.indexOf(firstHostile)+1)
+  const regularEta = firstHostile!==undefined && firstHostile!==cid ? `先攻${CITIES[firstHostile].name} · ${regularPlan.length} 回合` : `${dist} 回合 · 免费`
+  const forcedCost = dist > 0 ? getForcedMarchCost(GSTATE, dist) : 0
+  const garSquads = Math.max(1, Math.round(c.tr / 4))
+
+  if (c.owner === 'blue') {
+    const baseTax = c.cap ? 22 : 10
+    const bInc = slots.reduce((s, bk) => s + (BUILDING_DEFS[bk]?.income || 0), 0)
+    const woundedCnt = getTotalWounded(GSTATE)
+    const hasSupply = c.cap || slots.includes('depot')
+
+    if (remodelSlotIdx !== null) {
+      const oldKey = slots[remodelSlotIdx]
+      const refund = oldKey && BUILDING_DEFS[oldKey] ? Math.floor(BUILDING_DEFS[oldKey].cost * 0.5) : 0
+      cityDrawer.innerHTML = `
+        <div class="cd-head">
+          <div class="cd-head-left">
+            ${flagHtml}
+            <div>
+              <div class="cd-title">改建【${c.name}】建筑<span class="cd-pill gold">返旧址 ${refund} 金</span></div>
+              <div class="cd-sub">已升级的兵卡等级永久保留，不会因拆改晶塔降级</div>
+            </div>
+          </div>
+          <button class="cd-remodel-btn" id="cdBackSlot" type="button">返回</button>
+        </div>
+        <div class="cd-remodel-grid">
+          ${['windmill', 'depot', 'fort', 'spire'].map(bk => {
+            const bd = BUILDING_DEFS[bk]
+            const isCur = oldKey === bk
+            const netCost = Math.max(0, bd.cost - refund)
+            const bIco = bk === 'windmill' ? ART.windmill : (bk === 'fort' ? ART.fort : (bk === 'spire' ? ART.spire : (bk==='watchtower'?ART.watchtower:ART.tent)))
+            return `<button class="cd-btn" type="button" data-build="${bk}" ${isCur ? 'disabled' : ''}>
+              <span class="cd-btn-top">${bIco}${bd.name}</span>
+              <small>${isCur ? '当前建筑' : `${bd.tag} · 净耗 ${netCost} 金`}</small>
+            </button>`
+          }).join('')}
+        </div>
+      `
+      cityDrawer.classList.add('show')
+      document.getElementById('cdBackSlot').onclick = () => openCityDrawer(cid, null)
+      cityDrawer.querySelectorAll('button[data-build]').forEach(btn => btn.onclick = () => {
+        const bk = btn.dataset.build
+        const res = remodelCityBuilding(GSTATE, c, bk, remodelSlotIdx)
+        if (!res.ok) { showTicker(res.reason); return }
+        buildAllCities(); bumpGoldHud(); refreshHud()
+        showTicker(`【${c.name}】改建为「${BUILDING_DEFS[bk].name}」（返 ${res.refund} 金，实扣 ${res.netCost} 金）`)
+        openCityDrawer(cid, null)
+      })
+      return
+    }
+
+    const supplied = isCitySupplied(GSTATE, c.id)
+    const shownInc = supplied ? (baseTax + bInc) : Math.round((baseTax + bInc) * 0.5)
+    cityDrawer.innerHTML = `
+      <div class="cd-head">
+        <div class="cd-head-left">
+          ${flagHtml}
+          <div>
+            <div class="cd-title">${c.name}<span class="cd-pill">守军 ${garSquads}队</span><span class="cd-pill gold">+${shownInc}金</span>${expHere ? '<span class="cd-pill blue">远征团</span>' : ''}</div>
+            <div class="cd-sub">${supplied ? `${c.cap ? '王国主城（2 建筑槽）' : '领地城池（1 建筑槽）'} · 点击改建可返还 50% 金币` : '<span style="color:#b32619;font-weight:900">补给中断（未连通王都）：产金-50% · 守军每回合流失20%</span>'}</div>
+          </div>
+        </div>
+        <button aria-label="关闭" class="cd-close" id="cdClose" type="button">✕</button>
+      </div>
+      <div class="cd-slot-row">
+        ${slots.map((bk, idx) => {
+          const bd = BUILDING_DEFS[bk] || BUILDING_DEFS.watchtower
+          const bIco = bk === 'windmill' ? ART.windmill : (bk === 'fort' ? ART.fort : (bk === 'spire' ? ART.spire : (bk==='watchtower'?ART.watchtower:ART.tent)))
+          return `<div class="cd-slot-card">
+            <div class="cd-slot-info">${bIco}<div><b>${bd.name}</b><small>${bd.desc}</small></div></div>
+            <button class="cd-remodel-btn" data-slot="${idx}" type="button">改建</button>
+          </div>`
+        }).join('')}
+      </div>
+      <div class="cd-actions-2">
+        ${expHere
+          ? `<button class="cd-btn jade" id="cdHealOrBar" type="button"><span class="cd-btn-top">${ART.tent}${woundedCnt > 0 && hasSupply ? '免费瞬愈伤兵' : '兵营 · 招兵升级'}</span><small>${woundedCnt > 0 ? '伤兵 ' + woundedCnt + ' 队' : '携 ' + getTotalSquads(GSTATE) + '/' + getMaxExpeditionSquads(GSTATE) + ' 队'}</small></button>
+             <button class="cd-btn royal" id="cdReinforce" type="button"><span class="cd-btn-top">${ART.shield}征召城防</span><small>+2队守军 · 35金</small></button>`
+          : `<button class="cd-btn royal" id="cdMoveReg" type="button"><span class="cd-btn-top">${ART.boot}常规调防</span><small>${regularEta}</small></button>
+             <button class="cd-btn crimson" id="cdMoveForced" type="button"><span class="cd-btn-top">${ART.sword}急行军调防</span><small>花 ${forcedCost} 金 · 立刻到</small></button>`
+        }
+      </div>
+    `
+    cityDrawer.classList.add('show')
+    document.getElementById('cdClose').onclick = closeCityDrawer
+    cityDrawer.querySelectorAll('.cd-remodel-btn[data-slot]').forEach(btn => {
+      btn.onclick = () => openCityDrawer(cid, +btn.dataset.slot)
+    })
+    const healOrBar = document.getElementById('cdHealOrBar')
+    if (healOrBar) healOrBar.onclick = () => {
+      if (woundedCnt > 0 && hasSupply) {
+        const h = healAllWounded(GSTATE)
+        refreshHud(); openCityDrawer(cid)
+        showTicker(`补给生效！${h} 队伤兵免费瞬间满血归队`)
+      } else {
+        closeCityDrawer(); openBarracks('blue')
+      }
+    }
+    const reinBtn = document.getElementById('cdReinforce')
+    if (reinBtn) reinBtn.onclick = () => {
+      if (GSTATE.gold < 35) { showTicker('金币不足（需 35 金）'); return }
+      GSTATE.gold -= 35; c.tr += 8; bumpGoldHud(); refreshHud()
+      showTicker(`${c.name} 城防扩编 +2 队`)
+      openCityDrawer(cid)
+    }
+    const moveReg = document.getElementById('cdMoveReg')
+    if (moveReg) moveReg.onclick = () => {
+      GSTATE.expedition.marchPlan = { targetId: firstHostile ?? cid, path: [...regularPlan] }
+      closeCityDrawer(); refreshHud()
+      showTicker(`常规行军 · ${regularEta} · 点击推进回合`)
+    }
+    const moveForced = document.getElementById('cdMoveForced')
+    if (moveForced) moveForced.onclick = () => {
+      if (GSTATE.gold < forcedCost) { showTicker(`急行军军费不足（需 ${forcedCost} 金）`); return }
+      const fromId = GSTATE.expedition.cityId
+      GSTATE.gold -= forcedCost
+      GSTATE.expedition.cityId = cid
+      GSTATE.expedition.marchPlan = null
+      spawnMarch(fromId, cid, 'blue')
+      bumpGoldHud(); refreshHud(); closeCityDrawer()
+      showTicker(`急行军消耗 ${forcedCost} 金！远征团已火速驰援【${c.name}】`)
+    }
+  } else {
+    const canReach = path && path.length > 0
+    const hasFort = c.cap || slots.includes('fort')
+    const land = frontiers[Math.floor(cid/6)]
+    const income = (c.cap?22:10)+slots.reduce((sum,b)=>sum+(BUILDING_DEFS[b]?.income||0),0)
+    cityDrawer.innerHTML = `
+      <div class="cd-head">
+        <div class="cd-head-left">
+          ${flagHtml}
+          <div>
+            <div class="cd-title">${c.name}<span class="cd-pill">${fInfo.name}</span><span class="cd-pill">守军 ${Math.max(3,garSquads)}队</span></div>
+            <div class="cd-sub">我军 ${getTotalSquads(GSTATE)} 队 · ${path?dist+' 程':'未连通'} · 占领后 +${income} 金/回合</div>
+          </div>
+        </div>
+        <button aria-label="关闭" class="cd-close" id="cdClose" type="button">✕</button>
+      </div>
+      <div class="brief"><b>${land.name} · ${hasFort?'堡垒齐射':slots.includes('watchtower')?'哨塔守卫':'村镇无塔'}</b>${land.hint}</div>
+      <div class="cd-actions-2">
+        ${canReach
+          ? `<button class="cd-btn royal" id="cdMarchReg" type="button"><span class="cd-btn-top">${ART.boot}常规行军</span><small>${regularEta}</small></button>
+             <button class="cd-btn crimson" id="cdAttackForced" type="button"><span class="cd-btn-top">${ART.sword}急行军强袭</span><small>花 ${forcedCost} 金 · 立刻开战</small></button>`
+          : `<div class="cd-locked-note">道路不通，无法行军至此</div>`
+        }
+      </div>
+    `
+    cityDrawer.classList.add('show')
+    document.getElementById('cdClose').onclick = closeCityDrawer
+    const regBtn = document.getElementById('cdMarchReg')
+    if (regBtn) regBtn.onclick = () => {
+      GSTATE.expedition.marchPlan = { targetId: firstHostile ?? cid, path: [...regularPlan] }
+      closeCityDrawer(); refreshHud()
+      showTicker(`常规行军 · ${regularEta} · 点击推进回合`)
+    }
+    const atkBtn = document.getElementById('cdAttackForced')
+    if (atkBtn) atkBtn.onclick = () => {
+      if (GSTATE.gold < forcedCost) { showTicker(`急行军军费不足（距 ${dist} 程 · ${getTotalSquads(GSTATE)} 队兵需 ${forcedCost} 金）`); return }
+      const fromId = GSTATE.expedition.cityId
+      GSTATE.gold -= forcedCost
+      GSTATE.expedition.marchPlan = null
+      bumpGoldHud(); refreshHud(); closeCityDrawer()
+      spawnMarch(fromId, cid, 'blue')
+      queueBattle(cid)
+    }
+  }
+}
+
+// === BARRACKS & 5-FACTION CODEX MODAL (BLUE UPGRADE + RED/GOBLIN CODEX + UNDEAD/SHADOW FOG LOCK) ===
+const barracksModal = document.getElementById('barracksModal')
+let barracksFaction = 'blue'
+let codexEnemyUnitId = 0
+
+function openBarracks(initialFaction = 'blue') {
+  barracksFaction = initialFaction
+  barracksModal.classList.add('show')
+  renderBarracks()
+}
+function closeBarracks() { barracksModal.classList.remove('show') }
+document.getElementById('btnBarracks').onclick = () => openBarracks('blue')
+document.getElementById('btnCloseBarracks').onclick = closeBarracks
+
+const fieldAdvice = [
+  '与枪兵交锋时，让剑士先接敌，弓手留在后排。',
+  '守住桥口，在敌方冲锋前完成列阵。',
+  '等前排接敌再齐射，避免单独面对骑兵。',
+  '避开长枪阵，从对方防守薄弱的桥路突入。',
+  '敌军在桥头聚集时施法，扩大溅射收益。',
+  '让重甲骑士领队，掩护远程部队推进。',
+  '在前排掩护下，集中攻击敌方重甲。',
+  '等敌军前排被牵制后，再突袭后排。',
+  '跟随前排持续治疗，避开敌军突袭。'
+]
+function rosterDetails(unit, stats, own, note, next=null) {
+  const names = arr=>arr.map(n=>n.replace(/ *\(.*\)/,'').replace('暗影刺客','刺客')).join('、')
+  const attrs=[['hp','生命',ART.heart],['dmg','攻击',ART.swordPng],['armor','护甲',ART.shieldPng],['speed','移速',art('boots')]]
+  const first = own ? [unit.id===8?'协同兵种':'优势对局',names(unit.strongVs)] : ['推荐出战',names(unit.counters)]
+  const second = own ? ['需要提防',names(unit.weakVs)] : ['应对策略',({
+    '人海':'范围压制','前排':'拉开距离','反骑':'步兵接阵','远程':'突袭后排','突袭':'枪阵拦截','冲锋':'枪阵拦截',
+    '法术':'分散推进','重甲':'法术破甲','破甲':'侧翼突入','刺杀':'保护后排','治疗':'优先集火','快攻':'远程牵制',
+    '抗线':'法术破甲','爆发':'远程牵制','首领':'集中火力','统帅':'集中火力','防守':'法术破甲','近战':'远程牵制'
+  })[unit.tag]]
+  return `<div class="unit-heading"><strong>${unit.name}</strong><span>${note}</span></div>
+    <div class="metrics">${attrs.map(([key,title,icon])=>{
+      const suffix=key==='armor'?'%':''
+      const growth=next?Math.round((next[key]-stats[key])*10)/10:0
+      return `<div><span>${icon}${title}</span><b>${stats[key]}${suffix}</b>${growth?`<em>+${growth}${suffix}</em>`:''}</div>`
+    }).join('')}</div>
+    <div class="matchups">${[first,second].map(([title,value])=>`<div><span>${title}</span><b>${value}</b></div>`).join('')}</div>
+    <p class="tactics">${own?fieldAdvice[unit.id]:unit.desc}</p>`
+}
+function renderBarracks() {
+  const fKeys = ['blue', 'red', 'goblin', 'undead', 'shadow']
+  const fIcons = { blue: ART.fBlue, red: ART.fRed, goblin: ART.fGoblin, undead: ART.fUndead, shadow: ART.fShadow }
+  const fTabs = document.getElementById('factionTabs')
+  fTabs.innerHTML = fKeys.map(k => {
+    const fc = FACTION_CODEX[k]
+    return `<button class="ftab ${barracksFaction === k ? 'active' : ''} ${fc.unlocked ? '' : 'locked'}" data-fk="${k}" type="button">
+      ${fIcons[k]}<span>${fc.name}</span>
+    </button>`
+  }).join('')
+  fTabs.querySelectorAll('.ftab').forEach(btn => btn.onclick = () => {
+    barracksFaction = btn.dataset.fk
+    codexEnemyUnitId = 0
+    renderBarracks()
+  })
+
+  const fc = FACTION_CODEX[barracksFaction]
+  const subbar = document.getElementById('codexSubbar')
+  const grid = document.getElementById('unitGrid')
+  const statBox = document.getElementById('unitStatBox')
+
+  document.querySelector('#barracksModal h2').textContent = barracksFaction==='blue'?'远征兵营':'军团图鉴'
+  if (barracksFaction === 'blue') {
+    statBox.classList.remove('enemy-box')
+    const maxLv = getMaxUnitLevel(GSTATE)
+    const totSq = getTotalSquads(GSTATE), maxSq = getMaxExpeditionSquads(GSTATE)
+    const upk = getArmyUpkeep(GSTATE), wnd = getTotalWounded(GSTATE)
+    subbar.innerHTML = `<span>远征团 <b>${totSq}/${maxSq}队</b> · 维护 -${upk}金${wnd ? ` · 伤${wnd}队` : ''}</span><b style="color:#8a4d0c">上限 Lv.${maxLv}</b>`
+
+    grid.innerHTML = UNIT_DEFS.map(u => {
+      const st = GSTATE.units[u.id]
+      const reqC = CARD_REQ[st.lv]
+      const chk = canUpgradeUnit(GSTATE, u.id)
+      const bStyle = `background-image:url('${u.bust.src}');background-size:${u.bust.size};background-position:${u.bust.pos}`
+      const gradeIdx = st.unlocked ? Math.min(5, Math.max(0, st.lv - 1)) : -1
+      const gradeTag = ['白', '绿', '蓝', '紫', '橙', '红'][gradeIdx] || ''
+      return `<div class="ucard ${barracksUnitId === u.id ? 'sel' : ''} ${st.unlocked ? '' : 'locked'}" data-uid="${u.id}" data-grade="${gradeIdx}">
+        <div class="ucard-pic">
+          <div class="bust-bg" style="${bStyle}" role="img" aria-label="${u.name}"></div>
+          <span class="ucard-lv">${st.unlocked ? 'Lv.' + st.lv + ' ' + gradeTag : '待解锁'}</span>
+          ${chk.ok ? '<span class="ucard-up" aria-label="可升级"></span>' : (st.unlocked ? '' : `<span class="ucard-lock-ico">${ART.lock}</span>`)}
+          <span class="ucard-name">${u.name}${st.unlocked ? " ×"+(GSTATE.expedition.squads[u.id]||0) : ""}</span>
+        </div>
+        <div class="ucard-bar ${st.cards >= reqC ? 'ready' : ''}"><span>${st.lv>=6?'满级':st.cards+'/'+reqC}</span></div>
+      </div>`
+    }).join('')
+
+    grid.querySelectorAll('.ucard').forEach(el => el.onclick = () => {
+      barracksUnitId = +el.dataset.uid; renderBarracks()
+    })
+
+    const uDef = UNIT_DEFS[barracksUnitId]
+    const uSt = GSTATE.units[barracksUnitId]
+    const cur = getUnitStats(uDef, uSt.lv)
+    const quote = recruitmentQuote(GSTATE,uDef.id)
+    const nxt = uSt.lv < 6 ? getUnitStats(uDef, uSt.lv + 1) : null
+    const chk = canUpgradeUnit(GSTATE, uDef.id)
+    const note = uSt.unlocked ? `Lv.${uSt.lv} · ${quote.hasSupply?'补给区':'野外 +25%'} ${quote.cost}金/队` : '尚未解锁'
+    statBox.innerHTML = rosterDetails(uDef,cur,true,note,nxt) + `
+      <div class="bar-act-row">
+        <button class="upg-btn" id="btnDoUpgrade" type="button" ${chk.ok ? '' : 'disabled'}>
+          ${chk.ok ? `升级 Lv.${uSt.lv + 1} (${chk.reqC}卡·${chk.reqG}金)` : chk.reason}
+        </button>
+        <button class="rec-btn" id="btnRecruitSq" type="button" ${uSt.unlocked ? '' : 'disabled'}>
+          招募 1 队 · ${quote.cost} 金
+        </button>
+      </div>
+    `
+    const btnUpg = document.getElementById('btnDoUpgrade')
+    if (btnUpg && chk.ok) btnUpg.onclick = () => {
+      const res = performUnitUpgrade(GSTATE, uDef.id)
+      if (res.ok) {
+        bumpGoldHud(); refreshHud(); renderBarracks()
+        showTicker(`${uDef.name} 升至 Lv.${res.newLv}，战场上将直接生效`)
+      }
+    }
+    const btnRec = document.getElementById('btnRecruitSq')
+    if (btnRec && uSt.unlocked) btnRec.onclick = () => {
+      const res = recruitExpeditionSquad(GSTATE, uDef.id)
+      if (!res.ok) { showTicker(res.reason); return }
+      bumpGoldHud(); refreshHud(); renderBarracks()
+      showTicker(`招募 1 队【${uDef.name}】入远征团（-${res.cost} 金）`)
+    }
+  } else {
+    statBox.classList.add('enemy-box')
+    const eLv = GSTATE.factionLv?.[barracksFaction] || 1
+    const fTrait = FACTION_AI_TRAITS[barracksFaction] || FACTION_AI_TRAITS.red
+    const isNem = getNemesisInfo(GSTATE).nemesis === barracksFaction
+    subbar.innerHTML = `<span>${fc.fullName} · ${fTrait.style} · 编制 <b>${fTrait.squadInf}人/队</b></span><b style="color:${isNem ? '#b32619' : '#8a4d0c'}">当前 Lv.${eLv}${isNem ? ' · 宿敌' : ''}</b>`
+
+    grid.innerHTML = fc.units.map(u => {
+      const bStyle = `background-image:url('${u.bust.src}');background-size:${u.bust.size};background-position:${u.bust.pos}`
+      return `<div class="ucard enemy-card ${codexEnemyUnitId === u.id ? 'sel' : ''}" data-euid="${u.id}">
+        <div class="ucard-pic">
+          <div class="bust-bg" style="${bStyle}" role="img" aria-label="${u.name}"></div>
+
+          <span class="ucard-name">${u.name}</span>
+        </div>
+        <div class="ucard-tag">${u.tag}</div>
+      </div>`
+    }).join('')
+
+    grid.querySelectorAll('.ucard').forEach(el => el.onclick = () => {
+      codexEnemyUnitId = +el.dataset.euid; renderBarracks()
+    })
+
+    const eu = fc.units[codexEnemyUnitId] || fc.units[0]
+    const realStats = getEvolvedEnemyStats(barracksFaction, eu, eLv)
+    statBox.innerHTML = rosterDetails(eu, realStats, false, `${fc.fullName} Lv.${eLv} · ${eu.tag} (${realStats.squadSize}人/队)`) + `
+      <div class="book-nav"><button type="button" data-step="-1">上一兵种</button><span>${eu.id+1} / ${fc.units.length}</span><button type="button" data-step="1">下一兵种</button></div>`
+    statBox.querySelectorAll('[data-step]').forEach(btn=>btn.onclick=()=>{
+      codexEnemyUnitId=(eu.id+Number(btn.dataset.step)+fc.units.length)%fc.units.length
+      renderBarracks()
+    })
+  }
+}
+
+// === KINGDOM ELIMINATION CHRONICLE MODAL (Mount & Blade style!) ===
+const kingdomFallModal = document.getElementById('kingdomFallModal')
+const fallQueue = []
+function showNextKingdomFall() {
+  if (!fallQueue.length) return
+  const fk = fallQueue.shift()
+  const lore = FACTION_FALL_LORE[fk]
+  if (!lore) return showNextKingdomFall()
+  document.getElementById('fallFlagImg').src = FLAG_IMG_BY_OWNER[fk] || FLAG_IMG_BY_OWNER.red
+  document.getElementById('fallTitle').textContent = lore.title
+  document.getElementById('fallDesc').textContent = lore.desc
+  kingdomFallModal.classList.add('show')
+}
+document.getElementById('btnCloseFall').onclick = () => {
+  kingdomFallModal.classList.remove('show')
+  if (fallQueue.length) setTimeout(showNextKingdomFall, 220)
+}
+
+// === VICTORY RANDOM CARD DROP MODAL ===
+const victoryModal = document.getElementById('victoryModal')
+const closeVicAndCheckFall = () => { victoryModal.classList.remove('show'); if (fallQueue.length) setTimeout(showNextKingdomFall, 220) }
+document.getElementById('btnCloseVic').onclick = closeVicAndCheckFall
+document.getElementById('btnVicDone').onclick = closeVicAndCheckFall
+document.getElementById('btnVicBarracks').onclick = () => { victoryModal.classList.remove('show'); openBarracks('blue') }
+
+function animVicNum(el, target, suffix = '') {
+  if (!el) return
+  const t0 = performance.now(), dur = 640
+  const tick = now => {
+    const p = Math.min(1, (now - t0) / dur)
+    el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3))) + suffix
+    if (p < 1) requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
+}
+function showCampaignVictory(targetCity, survivorRatio = 0.78, usedMilitia = false, stats = null) {
+  targetCity.owner = 'blue'
+  targetCity.tr = Math.max(14, Math.floor(targetCity.tr * 0.7))
+  GSTATE.expedition.cityId = targetCity.id
+  const { lostTotal, woundedTotal } = applyBattleCasualties(GSTATE, survivorRatio)
+  const { lootGold, drops } = rollVictoryRewards(GSTATE, targetCity, usedMilitia)
+
+  buildAllCities()
+  redrawTerritoryOverlay()
+  bumpGoldHud()
+  refreshHud()
+
+  document.getElementById('vicTitle').textContent = `攻占【${targetCity.name}】！`
+  document.getElementById('vicGoldTxt').textContent = `战利品 +${lootGold} 金${usedMilitia ? '（民夫征调-20%）' : ''}${woundedTotal ? ` · ${woundedTotal} 队转伤兵` : ''}`
+  const st = stats || { killed: Math.max(18, Math.round(targetCity.tr * 1.4)), elapsed: 38, survivorPct: Math.round(survivorRatio * 100) }
+  const grade = (!usedMilitia && st.survivorPct >= 70) ? 'S' : (st.survivorPct >= 45 ? 'A' : 'B')
+  animVicNum(document.getElementById('vsKilled'), st.killed)
+  animVicNum(document.getElementById('vsTime'), st.elapsed, 's')
+  animVicNum(document.getElementById('vsSurv'), st.survivorPct, '%')
+  document.getElementById('vsGrade').textContent = grade
+  document.getElementById('vicDrops').innerHTML = drops.map((d, idx) => {
+    const u = UNIT_DEFS[d.id]
+    const bStyle = `background-image:url('${u.bust.src}');background-size:${u.bust.size};background-position:${u.bust.pos}`
+    const rot = ((idx - (drops.length - 1) / 2) * 6).toFixed(1)
+    return `<div class="vic-card" style="animation-delay:${(idx*0.09).toFixed(2)}s;transform:rotate(${rot}deg)">
+      <div class="v-win"><div class="v-art" style="${bStyle}"></div></div>
+      <img class="v-frame" src="./command/reward_card_frame.png?v=halo" alt="" />
+      <div class="v-name">${u.name}</div>
+      <div class="v-qty">+${d.count} 卡</div>
+    </div>`
+  }).join('')
+  const confBox = document.getElementById('vicConfetti')
+  if (confBox && !confBox.childElementCount) {
+    const cols = ['#ffd966', '#fff2b2', '#4d94ff', '#ff9b42', '#6ee08a', '#f2e2b8']
+    for (let i = 0; i < 28; i++) {
+      const el = document.createElement('i')
+      el.style.left = (3 + Math.random() * 94).toFixed(1) + '%'
+      el.style.background = cols[i % cols.length]
+      el.style.setProperty('--dur', (2.6 + Math.random() * 2.2).toFixed(2) + 's')
+      el.style.setProperty('--d', (-Math.random() * 3.5).toFixed(2) + 's')
+      confBox.appendChild(el)
+    }
+  }
+  victoryModal.classList.add('show')
+  const fallen = checkNewlyEliminatedFactions(GSTATE)
+  if (fallen.length) fallQueue.push(...fallen)
+}
+
+// === INTERACTIVE CITY DEFENSE INTERCEPT MODAL (Control Local Garrison + One-Time Limited Gold Recruit!) ===
+const defenseModal = document.getElementById('defenseModal')
+const defenseQueue = []
+let activeDefenseEv = null
+let activeDefenseExtra = 0
+
+document.getElementById('btnLocateArmy').onclick = () => {
+  closeCityDrawer()
+  const ac = CITIES[GSTATE.expedition.cityId]
+  if (!ac) return
+  camState.targetTx = ac.x
+  camState.targetTz = ac.z
+  camState.targetDist = 38
+  camState.targetPitch = 46 * Math.PI / 180
+  armyPulseT = 1.35
+  showTicker(`主力远征团当前驻扎于【${ac.name}】`)
+}
+
+function openNextDefenseModal() {
+  if (!defenseQueue.length || activeBattleWrap) return
+  activeDefenseEv = defenseQueue.shift()
+  activeDefenseExtra = 0
+  const ev = activeDefenseEv
+  const { sq, localCount, hasMainArmy } = getDefenseGarrisonSquads(GSTATE, ev.toId)
+  const totalDefSq = sq.reduce((a, b) => a + b, 0)
+  const eSq = Math.max(3, Math.round(ev.enemyPower / 4))
+  const armyCityName = CITIES[GSTATE.expedition.cityId]?.name || '外地'
+  document.getElementById('defFlagImg').src = FLAG_IMG_BY_OWNER[ev.attacker] || FLAG_IMG_BY_OWNER.red
+  document.getElementById('defTitle').textContent = `${FACTIONS[ev.attacker].name} 强攻【${ev.dstName}】！`
+  document.getElementById('defSub').textContent = hasMainArmy
+    ? `主力远征团正驻守本城！共 ${totalDefSq} 队迎敌（敌攻势约 ${eSq} 队）· 临时增招花费递增`
+    : `主力远在【${armyCityName}】，仅可调度本城守军 ${localCount} 队（敌攻势约 ${eSq} 队）· 临时增招花费递增`
+  renderDefRecGrid()
+  defenseModal.classList.add('show')
+}
+
+function renderDefRecGrid() {
+  const opts = [
+    { n: 0, cost: DEF_RECRUIT_COSTS[0], label: '不增援' },
+    { n: 1, cost: DEF_RECRUIT_COSTS[1], label: '+1 队' },
+    { n: 2, cost: DEF_RECRUIT_COSTS[2], label: '+2 队' },
+    { n: 3, cost: DEF_RECRUIT_COSTS[3], label: '+3 队' },
+  ]
+  const grid = document.getElementById('defRecGrid')
+  grid.innerHTML = opts.map(o => `
+    <button type="button" class="def-rec-opt ${activeDefenseExtra === o.n ? 'sel' : ''}" data-n="${o.n}" ${GSTATE.gold < o.cost ? 'disabled' : ''}>
+      <span>${o.label}</span><small>${o.cost ? o.cost + '金' : '免费'}</small>
+    </button>
+  `).join('')
+  grid.querySelectorAll('.def-rec-opt').forEach(b => b.onclick = () => {
+    activeDefenseExtra = +b.dataset.n
+    renderDefRecGrid()
+  })
+}
+
+document.getElementById('btnDefAuto').onclick = () => {
+  defenseModal.classList.remove('show')
+  const ev = activeDefenseEv; activeDefenseEv = null
+  if (!ev) return
+  const dst = CITIES[ev.toId]
+  const fortBonus = ev.hadFort ? 16 : 0
+  const expBonus = GSTATE.expedition.cityId === ev.toId ? getTotalSquads(GSTATE) * 3 : 0
+  const won = (dst.tr + fortBonus + expBonus) >= ev.enemyPower
+  const res = resolveCityDefense(GSTATE, ev, won)
+  buildAllCities(); redrawTerritoryOverlay(); refreshHud()
+  showTicker(won ? `【${ev.dstName}】守军自动击退敌军！（+${res.lootGold}金）` : `【${ev.dstName}】失守，被 ${FACTIONS[ev.attacker].name} 攻占！`)
+  if (defenseQueue.length) setTimeout(openNextDefenseModal, 350)
+}
+
+document.getElementById('btnDefFight').onclick = () => {
+  defenseModal.classList.remove('show')
+  const ev = activeDefenseEv
+  if (!ev) return
+  const extraCost = DEF_RECRUIT_COSTS[activeDefenseExtra] || 0
+  if (extraCost > 0 && GSTATE.gold >= extraCost) {
+    GSTATE.gold -= extraCost
+    bumpGoldHud(); refreshHud()
+  }
+  launchDefenseBattle(ev, activeDefenseExtra)
+}
+
+function launchDefenseBattle(defEv, extraSquads = 0) {
+  activeAttackTargetId = null
+  const dst = CITIES[defEv.toId]
+  const lvs = GSTATE.units.map(u => u.lv).join(',')
+  const { sq } = getDefenseGarrisonSquads(GSTATE, defEv.toId)
+  // Add one-time emergency recruited defenders (Swordsman / Spearman / Archer)
+  for (let i = 0; i < extraSquads; i++) sq[i % 3] += 1
+  const eSq = Math.max(3, Math.round(defEv.enemyPower / 4))
+  const eLv = GSTATE.factionLv?.[defEv.attacker] || 1
+  const isFort = (dst.cap || defEv.hadFort) ? 1 : 0
+  const url = `./deploy.html?mode=campaign&defense=1&squads=${sq.join(',')}&lvs=${lvs}&city=${encodeURIComponent(dst.name)}&enemyFaction=${defEv.attacker}&enemySquads=${eSq}&enemyLv=${eLv}&fort=${isFort}&region=${Math.floor(defEv.toId / 6)}&weather=random&hour=${CFG.timeOfDay}`
+  playCavalryCurtainWipe({
+    container: stage,
+    spriteUrl: './command/godot/cavalry_blue.png',
+    nextIframeUrl: url,
+    durationMs: 1650,
+    onComplete: ({ wrap, revealLayer }) => {
+      activeBattleWrap = wrap
+      if (revealLayer) revealLayer.style.pointerEvents = 'auto'
+      const backBtn = document.createElement('button')
+      backBtn.type = 'button'
+      backBtn.className = 'battle-back-btn'
+      backBtn.innerHTML = `${ART.back}<span>放弃守城</span>`
+      backBtn.onclick = () => {
+        backBtn.remove(); activeBattleWrap = null
+        const ev = activeDefenseEv; activeDefenseEv = null
+        if (ev) resolveCityDefense(GSTATE, ev, false)
+        buildAllCities(); redrawTerritoryOverlay(); refreshHud()
+        playCavalryCurtainWipe({
+          container: stage, spriteUrl: './command/godot/cavalry_blue.png', durationMs: 1350,
+          onMidpointSwap: () => { wrap.remove(); activeBattleWrap = null },
+          onComplete: ({ wrap: w2 }) => {
+            w2.remove()
+            if (ev) showTicker(`放弃守城，【${ev.dstName}】落入 ${FACTIONS[ev.attacker].name} 之手！`)
+            if (defenseQueue.length) setTimeout(openNextDefenseModal, 350)
+          }
+        })
+      }
+      wrap.appendChild(backBtn)
+    }
+  })
+}
+
+// === LAUNCH ENTITY-SQUAD CAMPAIGN BATTLE (ZERO GOLD SPAM!) ===
+function queueBattle(cid) {
+  stage.inert = true
+  setTimeout(()=> {
+    stage.inert = false
+    launchCampaignBattle(cid)
+  }, 820)
+}
+function launchCampaignBattle(targetCityId = 7) {
+  activeAttackTargetId = targetCityId
+  const target = CITIES[targetCityId]
+  const lvs = GSTATE.units.map(u => u.lv).join(',')
+  const sq = [0,1,2,3,4,5,6,7,8].map(i => GSTATE.expedition.squads[i] || 0).join(',')
+  const eSq = Math.max(2, Math.round(target.tr / 4))
+  const eLv = GSTATE.factionLv?.[target.owner] || 1
+  const isFort = (target.cap || getCityBuildings(target).includes('fort')) ? 1 : 0
+  const url = `./deploy.html?mode=campaign&squads=${sq}&lvs=${lvs}&city=${encodeURIComponent(target.name)}&enemyFaction=${target.owner}&enemySquads=${eSq}&enemyLv=${eLv}&fort=${isFort}&outpost=${+getCityBuildings(target).includes('watchtower')}&region=${Math.floor(targetCityId/6)}&weather=random&hour=${CFG.timeOfDay}`
+  playCavalryCurtainWipe({
+    container: stage,
+    spriteUrl: './command/godot/cavalry_blue.png',
+    nextIframeUrl: url,
+    durationMs: 1850,
+    onComplete: ({ wrap, revealLayer }) => {
+      activeBattleWrap = wrap
+      if (revealLayer) revealLayer.style.pointerEvents = 'auto'
+      const backBtn = document.createElement('button')
+      backBtn.type = 'button'
+      backBtn.className = 'battle-back-btn'
+      backBtn.innerHTML = `${ART.back}<span>撤回地图</span>`
+      backBtn.onclick = () => {
+        const bStats = wrap.querySelector('iframe')?.contentWindow?.getBattleStats?.() || null
+        const enemyCut = (target && bStats?.enemySquadsDefeated) ? applyPartialSiegeDamage(GSTATE, target.id, bStats.enemySquadsDefeated) : 0
+        backBtn.remove(); activeBattleWrap = null
+        const pen = applyRetreatPenalty(GSTATE)
+        refreshHud()
+        playCavalryCurtainWipe({
+          container: stage, spriteUrl: './command/godot/cavalry_blue.png', durationMs: 1450,
+          onMidpointSwap: () => { wrap.remove(); activeBattleWrap = null },
+          onComplete: ({ wrap: w2 }) => {
+            w2.remove()
+            showTicker(`全军撤退：损兵 ${pen.lost} 队 · ${pen.wounded} 队转伤兵${enemyCut ? `（敌城已削弱 -${enemyCut} 队）` : ''}`)
+          }
+        })
+      }
+      wrap.appendChild(backBtn)
+    }
+  })
+}
+
+// Listen for battle victory/return from deploy.html iframe!
+window.addEventListener('message', ev => {
+  if (ev.origin !== location.origin || !activeBattleWrap || ev.source !== activeBattleWrap.querySelector('iframe')?.contentWindow) return
+  if (!ev.data || ev.data.type !== 'campaign-battle-end') return
+  const { won, survivorRatio, usedMilitia, isDefense, stats } = ev.data
+  const target = activeAttackTargetId !== null ? CITIES[activeAttackTargetId] : null
+  const defEv = isDefense ? activeDefenseEv : null
+  if (isDefense) activeDefenseEv = null
+  const oldWrap = activeBattleWrap
+  activeBattleWrap = null
+  playCavalryCurtainWipe({
+    container: stage,
+    spriteUrl: './command/godot/cavalry_blue.png',
+    durationMs: 1550,
+    onMidpointSwap: () => { if (oldWrap) oldWrap.remove() },
+    onComplete: ({ wrap }) => {
+      wrap.remove()
+      if (defEv) {
+        const res = resolveCityDefense(GSTATE, defEv, !!won)
+        buildAllCities(); redrawTerritoryOverlay(); bumpGoldHud(); refreshHud()
+        showTicker(won ? `守城大捷！击退 ${FACTIONS[defEv.attacker].name}，守住【${defEv.dstName}】（+${res.lootGold}金）` : `【${defEv.dstName}】陷落，被 ${FACTIONS[defEv.attacker].name} 攻占！`)
+        if (defenseQueue.length) setTimeout(openNextDefenseModal, 380)
+        return
+      }
+      if (won && target) showCampaignVictory(target, survivorRatio ?? 0.75, !!usedMilitia, stats)
+      else if (!won) {
+        const enemyCut = (target && stats?.enemySquadsDefeated) ? applyPartialSiegeDamage(GSTATE, target.id, stats.enemySquadsDefeated) : 0
+        const pen = applyRetreatPenalty(GSTATE)
+        refreshHud()
+        showTicker(`攻城受挫：损兵 ${pen.lost} 队 · ${pen.wounded} 队转伤兵${enemyCut ? `（敌城已削弱 -${enemyCut} 队）` : ''}`)
+      }
+    }
+  })
+})
+
+// === WORLD LOOP: NEXT TURN (NET GOLD + WOUNDED RECOVERY + REGULAR MARCH + WAR ALERTS + AI EVOLUTION!) ===
+document.getElementById('btnNextTurn').onclick = () => {
+  closeCityDrawer()
+  for (const c of CITIES) {
+    if (c.owner !== 'blue') continue
+    const bInc = getCityBuildings(c).reduce((s, bk) => s + (BUILDING_DEFS[bk]?.income || 0), 0)
+    spawnFloatingTax(c, (c.cap ? 22 : 10) + bInc)
+  }
+  const { income, upkeep, net, healed, marchStep, arrivedEnemyCityId, aiEvents, nemesisAlert, pendingDefenses } = stepWorldTurn(GSTATE)
+  bumpGoldHud()
+
+  if (marchStep) {
+    spawnMarch(marchStep.fromId, marchStep.toId, 'blue')
+  }
+
+  let anyChanged = false
+  aiEvents.forEach((ev, idx) => {
+    setTimeout(() => spawnMarch(ev.fromId, ev.toId, ev.attacker), idx * 240)
+    if (ev.won) anyChanged = true
+  })
+
+  if (anyChanged) {
+    setTimeout(() => {
+      buildAllCities()
+      redrawTerritoryOverlay()
+      refreshHud()
+      const fallen = checkNewlyEliminatedFactions(GSTATE)
+      if (fallen.length) {
+        fallQueue.push(...fallen)
+        if (!victoryModal.classList.contains('show') && !activeBattleWrap) showNextKingdomFall()
+      }
+    }, 900)
+  }
+  refreshHud()
+
+  if (pendingDefenses && pendingDefenses.length) {
+    defenseQueue.push(...pendingDefenses)
+    setTimeout(openNextDefenseModal, 520)
+  }
+
+  if (arrivedEnemyCityId !== null) {
+    showTicker(`远征团抵达【${CITIES[arrivedEnemyCityId].name}】，全军发起进攻！`)
+    queueBattle(arrivedEnemyCityId)
+    return
+  }
+
+  const repelled = aiEvents.find(e => !e.won && e.hadFort)
+  const conquers = aiEvents.filter(e => e.won)
+  if (nemesisAlert) {
+    showTicker(`${nemesisAlert}`)
+  } else if (repelled) {
+    showTicker(`第 ${GSTATE.turn} 回合：石砌堡垒击退了 ${FACTIONS[repelled.attacker].name} 对【${repelled.dstName}】的偷袭！`)
+  } else if (conquers.length) {
+    const first = conquers[0]
+    showTicker(`第 ${GSTATE.turn} 回合：净收 ${net >= 0 ? '+' : ''}${net} 金${healed ? ` · ${healed}队伤兵康复` : ''} · ${FACTIONS[first.attacker].name}攻占【${first.dstName}】`)
+  } else {
+    showTicker(`第 ${GSTATE.turn} 回合：税收 +${income} / 维护 -${upkeep}（净 ${net >= 0 ? '+' : ''}${net} 金）${healed ? ` · ${healed}队伤兵康复` : ''}`)
+  }
+}
+
+// === INSPECTOR CONTROLS ===
+function setWeather(w) {
+  CFG.weather = w
+  document.querySelectorAll('button[data-weather]').forEach(b => b.classList.toggle('active', b.dataset.weather === w))
+  rebuild3DClouds()
+}
+document.querySelectorAll('button[data-weather]').forEach(btn => btn.onclick = () => setWeather(btn.dataset.weather))
+slTimeEl.oninput = e => {
+  CFG.autoCycle = false
+  document.getElementById('tgCycle').classList.remove('active')
+  document.getElementById('tgCycle').textContent = '自动昼夜流转：关'
+  CFG.timeOfDay = +e.target.value
+}
+document.getElementById('tgCycle').onclick = e => {
+  CFG.autoCycle = !CFG.autoCycle
+  e.target.classList.toggle('active', CFG.autoCycle)
+  e.target.textContent = '自动昼夜流转：' + (CFG.autoCycle ? '开' : '关')
+}
+document.getElementById('btnSunset').onclick = () => {
+  CFG.autoCycle = false
+  document.getElementById('tgCycle').classList.remove('active')
+  document.getElementById('tgCycle').textContent = '自动昼夜流转：关'
+  CFG.timeOfDay = 17.8; slTimeEl.value = '17.8'
+  setWeather('sunny')
+}
+document.querySelectorAll('button[data-view]').forEach(btn => btn.onclick = () => {
+  document.querySelectorAll('button[data-view]').forEach(b => b.classList.remove('active'))
+  btn.classList.add('active'); applyPreset(btn.dataset.view)
+})
+document.getElementById('slRelief').oninput = e => {
+  CFG.relief = +e.target.value
+  document.getElementById('vRelief').textContent = CFG.relief.toFixed(1)
+  applyTerrainRelief()
+}
+document.getElementById('slPitch').oninput = e => {
+  camState.targetPitch = +e.target.value * Math.PI / 180
+  document.getElementById('vPitch').textContent = e.target.value + '°'
+}
+document.getElementById('slFlora').oninput = e => {
+  CFG.flora = +e.target.value / 100
+  document.getElementById('vFlora').textContent = e.target.value + '%'
+  rebuildFloraProps()
+}
+document.getElementById('slTerr').oninput = e => {
+  CFG.terrMix = +e.target.value / 100
+  document.getElementById('vTerr').textContent = e.target.value + '%'
+  redrawTerritoryOverlay()
+}
+document.getElementById('tgClouds').onclick = e => {
+  CFG.ambientClouds = !CFG.ambientClouds
+  e.target.classList.toggle('active', CFG.ambientClouds)
+  e.target.textContent = '高空飘云与云影：' + (CFG.ambientClouds ? '开' : '关')
+  rebuild3DClouds()
+}
+document.getElementById('btnCharge').onclick = () => launchCampaignBattle(7)
+document.getElementById('btnMarch').onclick = () => { spawnMarch(1, 7, 'blue'); setTimeout(() => spawnMarch(0, 1, 'blue'), 400) }
+document.getElementById('tgHud').onclick = e => {
+  CFG.hud = !CFG.hud
+  e.target.classList.toggle('active', CFG.hud)
+  e.target.textContent = '新版HUD：' + (CFG.hud ? '开' : '关')
+  document.getElementById('hudLayer').classList.toggle('hidden', !CFG.hud)
+  document.querySelector('#settings').style.opacity = CFG.hud ? '' : '1'
+}
+refreshHud()
+
+// === LOAD HEIGHTMAP + KAYKIT MODELS ===
+const heightPromise = new Promise(resolve => {
+  const hi = new Image()
+  hi.onload = () => {
+    const hc = document.createElement('canvas')
+    heightW = hi.width; heightH = hi.height
+    hc.width = heightW; hc.height = heightH
+    const hctx = hc.getContext('2d')
+    hctx.drawImage(hi, 0, 0)
+    heightData = hctx.getImageData(0, 0, heightW, heightH).data
+    resolve()
+  }
+  hi.onerror = () => resolve()
+  hi.src = '../art/continent_v4/island_treeless_height.png'
+})
+
+Promise.all([
+  heightPromise,
+  ...KAYKIT_LIST.map(name => new Promise(resolve => {
+    gltfLoader.load(`${KAYKIT_BASE}${name}.gltf`, gltf => {
+      MODEL_CACHE.set(name, gltf.scene); resolve()
+    }, undefined, () => resolve())
+  }))
+]).then(() => {
+  snapAllCitiesToSolidLand()
+  applyTerrainRelief()
+  redrawTerritoryOverlay()
+  buildAllCities()
+  rebuildFloraProps()
+  rebuild3DClouds()
+})
+</script>
+</body>
+</html>

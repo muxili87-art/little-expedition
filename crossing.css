@@ -1,0 +1,13 @@
+@media(prefers-reduced-motion:no-preference){
+ @view-transition{navigation:auto}
+ ::view-transition-group(root){animation-duration:.98s}
+ ::view-transition-old(root){animation:none;mix-blend-mode:normal}
+ ::view-transition-new(root){
+   mask-image:linear-gradient(98deg,#000 43%,transparent 57%);
+   mask-size:250% 100%;
+   animation:cross .98s linear both;mix-blend-mode:normal
+ }
+ ::view-transition-group(horsemen){z-index:5;animation:none}
+ ::view-transition-new(horsemen){animation:none;mix-blend-mode:normal}
+ @keyframes cross{from{mask-position:100% 0}to{mask-position:0 0}}
+}

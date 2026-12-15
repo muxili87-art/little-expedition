@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="zh">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小小远征团 · 兴趣卡首局与大陆远征</title>
+<link rel="stylesheet" href="../crossing.css">
+<style>
+:root{--ui-font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif}
+*{box-sizing:border-box;user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent;font-family:var(--ui-font)}
+body{margin:0;background:#16232b;display:grid;place-items:center;height:100dvh;font:800 14px var(--ui-font);color:#fff6cf}
+main{position:relative;container-type:inline-size;width:min(100vw,56.25dvh);height:100dvh;background:#1e2d33;overflow:hidden;box-shadow:0 16px 48px #0008}
+
+/* === SCENE 1: DUAL-BRIDGE BATTLEFIELD === */
+#battle-stage{position:absolute;inset:0;transform-origin:24% 74%;transition:transform .95s cubic-bezier(.22,.8,.28,1),opacity .85s ease}
+#battle-stage.zoomed-out{transform:scale(.22) translate(-10%,8%);opacity:0;pointer-events:none}
+#battle-canvas{position:absolute;inset:0;width:100%;height:100%;background:url(command/bridge.jpg) center/100% 100%}
+#battle-stage::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 44%,transparent 52%,rgba(16,12,8,.22) 100%);pointer-events:none;z-index:1}
+#battle-canvas{z-index:0}
+header,.top-btn,.wave-alert,footer,output,.site{z-index:4}
+
+header{position:absolute;top:1.8cqw;left:50%;translate:-50%;padding:1.1cqw 5.4cqw;background:linear-gradient(#5f3a21,#3c2213);border:2px solid #c99d57;border-radius:1.6cqw;box-shadow:0 2px 6px #0007;font:800 3.7cqw/1 system-ui;color:#fff3ce;letter-spacing:.06em;pointer-events:none}
+.top-btn{position:absolute;top:2.1cqw;right:2.4cqw;padding:1.1cqw 2.8cqw;background:rgba(42,26,14,.84);border:1.5px solid #c99d57;border-radius:99px;font:700 2.7cqw/1 system-ui;color:#ffeec2;cursor:pointer;z-index:6}
+.top-btn:hover{filter:brightness(1.15)}
+.wave-alert{position:absolute;top:10.5cqw;left:50%;translate:-50% 0;padding:1.3cqw 3.8cqw;background:rgba(132,26,20,.92);border:1.5px solid #ffd275;border-radius:99px;font:800 2.9cqw/1.1 system-ui;color:#fff4d2;text-shadow:0 1px 2px #2b0804;white-space:nowrap;pointer-events:none;z-index:8;opacity:0;transform:scale(.9);transition:opacity .22s,transform .22s}
+.wave-alert.show{opacity:1;transform:scale(1)}
+
+/* Royal-blue silk banner + crown laurel + 20-unit segmented bar */
+footer{position:absolute;bottom:0;left:0;right:0;height:36.6cqw;background:#442716;box-shadow:0 -4px 14px #0008}
+aside{position:absolute;top:-1.7cqw;left:0;right:0;height:10.7cqw;cursor:pointer;z-index:3}
+#bar-empty,#bar-full{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;-webkit-user-drag:none}
+#bar-full{clip-path:inset(0 50% 0 0)}
+aside span{position:absolute;left:50%;top:57%;translate:-50% -50%;font:800 3.3cqw/1 system-ui;color:#3d2410;letter-spacing:.02em;pointer-events:none}
+
+nav{position:absolute;inset:8.8cqw 1.4cqw 1.2cqw;display:grid;grid-template-columns:repeat(5,1fr);gap:1.2cqw;align-items:center}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;padding:0;position:relative}
+
+.card{display:block;width:100%;aspect-ratio:420/591;position:relative;transition:transform .14s,filter .14s;filter:drop-shadow(0 2px 3px #180b04)}
+.card .win{position:absolute;inset:6.5% 8.5% 18.5%;border-radius:1.2cqw;overflow:hidden;z-index:0;background:var(--grade-img,url(command/bg_grade_0.jpg)) center/cover no-repeat}
+.card .portrait{position:absolute;left:50%;bottom:-14%;width:148%;height:126%;translate:-50% 0;object-fit:contain;object-position:center bottom;pointer-events:none;-webkit-user-drag:none;filter:drop-shadow(0 2px 3px rgba(24,14,6,.36))}
+.card[data-job="0"] .portrait{width:154%;height:126%;bottom:-14%;left:57%}
+.card[data-job="1"] .portrait{width:162%;height:130%;bottom:-15%;left:55%}
+.card[data-job="2"] .portrait{width:146%;height:124%;bottom:-13%;left:49%}
+.card[data-job="3"] .portrait{width:130%;height:112%;bottom:-10%;left:46%}
+.card[data-job="4"] .portrait{width:140%;height:118%;bottom:-12%;left:47%}
+.card .bust-portrait{position:absolute;inset:0;background-repeat:no-repeat;pointer-events:none}
+.card .frame{position:relative;z-index:2;display:block;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}
+.card b{position:absolute;z-index:3;top:3.2%;left:3.2%;width:24%;height:18.5%;display:grid;place-items:center;font:900 4.1cqw/1 var(--ui-font);color:#fff8e0;text-shadow:0 1.5px 2px #4a2606,0 0 3px #4a2606}
+.card em{position:absolute;z-index:3;left:12%;right:12%;bottom:8.5%;height:12%;display:grid;place-items:center;font:900 3.05cqw/1 var(--ui-font);font-style:normal;color:#3f220c;text-shadow:0 1px 0 #fff5d8}
+.card>*{pointer-events:none}
+.card.selected{transform:translateY(-2.4cqw) scale(1.04);filter:drop-shadow(0 4px 8px rgba(0,0,0,.55)) drop-shadow(0 0 8px #ffe066) brightness(1.12);z-index:2}
+aside.spend{animation:manaPop .24s ease-out}
+@keyframes manaPop{0%{transform:scale(1.03);filter:brightness(1.22)}100%{transform:scale(1);filter:none}}
+.card.nomana{filter:brightness(.76)}
+.card.cooling{filter:brightness(.87)}
+.card .cd-mask{position:absolute;z-index:4;left:5%;right:5%;bottom:5%;height:0%;border-radius:1.4cqw;background:rgba(14,18,24,.66);border-top:1.5px solid rgba(255,240,190,.75);pointer-events:none;transition:height .06s linear}
+.card.ready-pop{animation:cdpop .36s ease-out}
+@keyframes cdpop{0%{filter:brightness(1.45) drop-shadow(0 0 8px #ffe484)}100%{filter:drop-shadow(0 2px 3px #180b04)}}
+.card u{position:absolute;z-index:5;inset:0;display:grid;place-items:center;text-decoration:none;font:900 4.8cqw/1 system-ui;color:#fff6d6;text-shadow:0 1px 5px #000;pointer-events:none}
+
+.site{position:absolute;top:33%;left:4%;width:38%;height:24%;display:grid;align-items:end;justify-items:center}
+.site:last-of-type{left:54%;top:39%}
+.site span{background:url(command/route.png) center/100% 100%;display:inline-flex;align-items:center;justify-content:center;padding:0 5.5cqw;height:9.2cqw;font:900 3.5cqw/1 var(--ui-font);color:#fff6d8;text-shadow:0 1px 2px #000;transition:transform .18s;animation:enter .2s ease-out}
+#battle-stage:not(:has(.selected)) .site{display:none}
+.site.over span{transform:translateY(-5px);filter:drop-shadow(0 1px 6px #ffdb67) brightness(1.15)}
+@keyframes enter{from{opacity:0;translate:0 6px}}
+
+output{position:absolute;bottom:38.5cqw;left:50%;translate:-50%;white-space:nowrap;font:700 3.1cqw/1 system-ui;color:#fff4d0;text-shadow:0 1px 2px #000;background:rgba(36,22,12,.86);border:1px solid #c69a52;border-radius:99px;padding:1.4cqw 4.2cqw;pointer-events:none;z-index:5}
+output:empty{display:none}
+.sent{bottom:45%}
+
+/* === PURE HAND-DRAWN VICTORY REWARD OVERLAY (ZERO CSS BOXES!) === */
+#reward-overlay{position:absolute;left:0;top:0;width:100%;height:100%;background:rgba(12,16,22,.76);display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:5cqw 2cqw 6cqw;z-index:20;overflow:hidden}
+#reward-overlay.show{display:flex;animation:fadein .32s ease-out}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+
+/* Warm golden rays radiating from open chest behind fanned cards */
+.chest-rays{position:absolute;left:50%;top:54%;width:140cqw;height:140cqw;translate:-50% -50%;background:repeating-conic-gradient(from 0deg,rgba(255,224,122,.22) 0deg 10deg,transparent 10deg 24deg);mask-image:radial-gradient(circle,black 0%,rgba(0,0,0,.6) 34%,transparent 66%);pointer-events:none;animation:spinRays 22s linear infinite;z-index:0}
+@keyframes spinRays{to{transform:rotate(360deg)}}
+
+.victory-crest{position:relative;z-index:2;width:74cqw;height:auto;filter:drop-shadow(0 6px 14px #0008);animation:crestPop .55s cubic-bezier(.22,1.28,.36,1) both}
+@keyframes crestPop{0%{opacity:0;transform:scale(.55) translateY(-8cqw)}100%{opacity:1;transform:scale(1) translateY(0)}}
+
+/* Fanned reusable reward cards with chest-pop entrance & staggered floating rhythm */
+.reward-fan{position:relative;z-index:3;width:96cqw;display:flex;justify-content:center;align-items:center;gap:.4cqw;margin:-4cqw 0 -3cqw}
+.fan-slot{width:19.6cqw;transform:translateY(var(--ty,0cqw)) rotate(var(--rot,0deg));transition:transform .24s cubic-bezier(.2,1.2,.4,1),z-index .1s}
+.fan-slot.popped{animation:cardPop .58s cubic-bezier(.2,1.28,.36,1) var(--delay,0s) both}
+@keyframes cardPop{
+  0%{opacity:0;transform:translateY(26cqw) scale(.28) rotate(0deg)}
+  100%{opacity:1;transform:translateY(var(--ty,0cqw)) scale(1) rotate(var(--rot,0deg))}
+}
+.fan-card{position:relative;width:100%;aspect-ratio:678/1038;cursor:pointer;filter:drop-shadow(0 5px 10px rgba(0,0,0,.55)) drop-shadow(0 0 8px rgba(255,214,102,.32));animation:cardFloat 2.6s ease-in-out var(--float-delay,0s) infinite}
+@keyframes cardFloat{
+  0%,100%{transform:translateY(0)}
+  50%{transform:translateY(-1.5cqw)}
+}
+.fan-slot:hover,.fan-slot.focused{z-index:6;transform:translateY(calc(var(--ty,0cqw) - 3.2cqw)) scale(1.13) rotate(0deg)}
+.fan-card .frame{position:relative;z-index:0;display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
+.fan-card .unit-win{position:absolute;left:13%;right:13%;top:15%;bottom:26%;overflow:hidden;border-radius:.8cqw;background:var(--grade-img,url(command/bg_grade_0.jpg)) center/cover no-repeat;z-index:1;box-shadow:inset 0 0 0 1px rgba(140,94,38,.45)}
+.fan-card .unit-art{position:absolute;left:50%;bottom:-14%;width:148%;height:126%;translate:-50% 0;background-position:center bottom;background-repeat:no-repeat;background-size:contain;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(24,14,6,.34))}
+.fan-card[data-job="0"] .unit-art{width:156%;height:128%;bottom:-14%;left:58%}
+.fan-card[data-job="1"] .unit-art{width:166%;height:132%;bottom:-15%;left:56%}
+.fan-card[data-job="2"] .unit-art{width:148%;height:126%;bottom:-13%;left:49%}
+.fan-card[data-job="3"] .unit-art{width:130%;height:112%;bottom:-10%;left:46%}
+.fan-card[data-job="4"] .unit-art{width:142%;height:120%;bottom:-12%;left:47%}
+.fan-card .unit-name{position:absolute;z-index:2;left:12%;right:12%;bottom:15.2%;text-align:center;font:900 3cqw/1 system-ui;color:#3d220c;text-shadow:0 1px 0 #fff5d6;pointer-events:none}
+.fan-card .unit-qty{position:absolute;z-index:2;left:22%;right:22%;bottom:4.6%;text-align:center;font:900 2.7cqw/1 system-ui;color:#fff7dc;text-shadow:0 1px 2px #0d1c33;pointer-events:none}
+
+.chest-wrap{position:relative;z-index:2;width:62cqw;margin:-2cqw 0 -4cqw;pointer-events:none}
+.chest-wrap img{display:block;width:100%;height:auto;filter:drop-shadow(0 8px 16px #0009);animation:chestBreathe 2.8s ease-in-out infinite}
+@keyframes chestBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
+
+.btn-claim-img{position:relative;z-index:4;width:58cqw;aspect-ratio:898/441;display:grid;place-items:center;cursor:pointer;filter:drop-shadow(0 6px 12px #0009);transition:transform .14s}
+.btn-claim-img:hover{transform:scale(1.04)}
+.btn-claim-img:active{transform:scale(.95)}
+.btn-claim-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
+.btn-claim-img span{position:relative;font:900 5.2cqw/1 system-ui;color:#fff8e0;letter-spacing:.08em;text-shadow:0 2px 4px #10203a}
+
+.confetti{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.confetti i{position:absolute;top:-4cqw;width:2cqw;height:1.2cqw;border-radius:.3cqw;opacity:.9;animation:fall var(--dur,3.6s) linear var(--d,0s) infinite}
+@keyframes fall{0%{transform:translateY(0) rotate(0deg)}100%{transform:translateY(175cqw) rotate(520deg)}}
+
+/* === SCENE 2: ZOOM-OUT B+C CONTINENT MAP === */
+#continent-stage{position:absolute;inset:0;background:#1c2b33;opacity:0;pointer-events:none;transform:scale(2.15);transform-origin:24% 74%;transition:transform 1.05s cubic-bezier(.18,.82,.26,1),opacity .85s ease;z-index:10}
+#continent-stage.show{opacity:1;pointer-events:auto;transform:scale(1)}
+#map-canvas{position:absolute;inset:0;width:100%;height:100%;background:url(B.jpg) center/cover}
+.map-top{position:absolute;top:2.4cqw;left:3cqw;right:3cqw;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.map-title{padding:1.6cqw 4cqw;background:rgba(28,20,14,.86);border:1.8px solid #d4a652;border-radius:99px;font:800 3.4cqw/1 system-ui;color:#ffefc2;pointer-events:auto}
+.map-pill{padding:1.5cqw 3.2cqw;background:rgba(30,52,78,.9);border:1.5px solid #96c2ed;border-radius:99px;font:700 2.8cqw/1 system-ui;color:#e6f2ff;cursor:pointer;pointer-events:auto}
+
+.map-node{position:absolute;translate:-50% -50%;padding:1.1cqw 2.6cqw;border-radius:99px;background:rgba(24,20,18,.88);border:1.8px solid #e0b35c;color:#fff5d6;font:800 2.7cqw/1.15 system-ui;white-space:nowrap;cursor:pointer;box-shadow:0 3px 8px #0008;transition:transform .15s}
+.map-node:hover{transform:scale(1.08)}
+.map-node.blue{background:rgba(28,74,136,.92);border-color:#8fd0ff}
+.map-node.active-target{border-color:#fff28a;box-shadow:0 0 12px #ffd859cc}
+.map-node small{display:block;font-size:2.1cqw;color:#c9d8e8;font-weight:600}
+
+.map-dock{position:absolute;left:3cqw;right:3cqw;bottom:3cqw;background:rgba(34,22,14,.92);border:2px solid #cfa04e;border-radius:3.2cqw;padding:2.8cqw 3.4cqw;color:#f5e6c8;box-shadow:0 8px 24px #0009}
+.map-dock h4{margin:0 0 1cqw;font:800 3.5cqw/1.2 system-ui;color:#ffe699}
+.map-dock p{margin:0 0 2.4cqw;font:600 2.7cqw/1.4 system-ui;color:#d9ccb4}
+
+dialog{border:2px solid #cfa256;border-radius:14px;color:#3d220e;background:#f3e5c7;width:min(90vw,44vh);padding:14px 16px;text-align:center;font-size:14px;box-shadow:0 16px 40px #000a}
+dialog::backdrop{background:#120d1aa8}
+#list{display:grid;gap:6px;margin:10px 0}
+#list button{display:flex;align-items:center;justify-content:space-between;width:100%;padding:7px 12px;border-radius:8px;background:#e6d4ae;border:1px solid #b89154;color:#3a200d;font-weight:700}
+.swatch{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid #4a2e14;vertical-align:-2px;margin-right:6px}
+dialog>button{background:linear-gradient(#e6b756,#b97e24);border:1.5px solid #593611;border-radius:8px;color:#2c1604;font-weight:800;padding:8px 28px;margin-top:6px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.campaign main{overflow:clip}
+.campaign #continent-stage{display:none}
+.campaign #btn-demo-win{display:none}
+.campaign #clock,.campaign #district,.campaign .wave-alert,.campaign output,.campaign .site span{background:url(../art/flow_campaign/blue.png) center/100% 100%;border:0;box-shadow:none;border-radius:0;display:inline-flex;align-items:center;justify-content:center;line-height:1;padding:2cqw 4.2cqw;color:#fff1cc;font-family:var(--ui-font)}
+.campaign output:empty{display:none}
+.campaign .site span{height:9.6cqw;min-width:25cqw;padding:0 4.5cqw;font:900 3.6cqw/1 var(--ui-font)}
+.campaign .wave-alert{background-image:url(../art/flow_campaign/red.png)}
+#district{position:absolute;top:1.8cqw;right:2cqw;z-index:4;font:800 3cqw/1 var(--ui-font)}
+.campaign nav{grid-template-columns:repeat(5,1fr) 0.78fr;gap:.85cqw;align-items:center}
+.campaign .card b{width:31%;height:21%;top:1%;left:1%;background:url(../art/flow_campaign/blue.png) center/100% 100%;font:900 2.9cqw/1 var(--ui-font);display:grid;place-items:center}
+.campaign .card em{white-space:nowrap;font:900 2.35cqw/1 var(--ui-font)}
+.campaign .card.empty-slot{opacity:.35;pointer-events:none;filter:grayscale(.9)}
+.campaign .card.draw-pop{animation:drawPop .26s cubic-bezier(.22,1.25,.36,1)}
+@keyframes drawPop{0%{opacity:.25;transform:translateX(8cqw) scale(.84)}100%{opacity:1;transform:translateX(0) scale(1)}}
+.campaign .card.militia-card .win{box-shadow:inset 0 0 0 1.5px #ffd76a}
+.next-slot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.35cqw;height:100%;padding-bottom:.6cqw;pointer-events:none}
+.next-tag{width:96%;height:4.2cqw;background:url(../art/flow_campaign/blue.png) center/100% 100%;display:grid;place-items:center;font:900 2.35cqw/1 var(--ui-font);color:#ffe9a3;text-shadow:0 1px 1px #10203a}
+.next-preview{width:76%;aspect-ratio:420/591;position:relative;filter:drop-shadow(0 2px 3px #180b04)}
+.next-preview .win{position:absolute;inset:6.5% 8.5% 18.5%;border-radius:1cqw;overflow:hidden;z-index:0;background:var(--grade-img,url(command/bg_grade_0.jpg)) center/cover no-repeat}
+.next-preview .portrait{position:absolute;left:50%;bottom:-14%;width:148%;height:126%;translate:-50% 0;object-fit:contain;object-position:center bottom}
+.next-preview .bust-portrait{position:absolute;inset:0;background-repeat:no-repeat}
+.next-preview .frame{position:relative;z-index:2;display:block;width:100%;height:100%}
+.next-preview em{position:absolute;z-index:3;left:10%;right:10%;bottom:8%;height:13%;display:grid;place-items:center;font:900 2.2cqw/1 var(--ui-font);font-style:normal;color:#3f220c}
+.next-preview.is-empty{opacity:.42;filter:grayscale(.9)}
+.next-count{font:800 2.35cqw/1 var(--ui-font);color:#ffe5a8;text-shadow:0 1px 2px #1a0c04;white-space:nowrap}
+.campaign #medal{cursor:default}
+#rally{position:absolute;inset:0;z-index:20;background:rgba(10,16,24,.78);place-items:center}
+#rally:not([hidden]){display:grid;animation:fadein .28s ease-out}
+#rally section{width:84cqw;background:url(../art/flow_campaign/panel.png) center/100% 100%;padding:6cqw 5.5cqw 6.5cqw;text-align:center;color:#432a17;animation:rallyPop .42s cubic-bezier(.22,1.25,.36,1) both}
+@keyframes rallyPop{0%{opacity:0;transform:translateY(10cqw) scale(.84)}100%{opacity:1;transform:translateY(0) scale(1)}}
+#rally .rally-ribbon{background:url(../art/flow_campaign/red.png) center/100% 100%;padding:2.2cqw 6cqw;margin:-1.5cqw auto 2.5cqw;display:inline-block;font:900 4.4cqw/1 var(--ui-font);color:#fff5d6;text-shadow:0 1.5px 2px #3b0804}
+#rally p{font:800 3cqw/1.4 var(--ui-font);color:#654220;margin:0 0 3cqw}
+#rally .rally-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1.5cqw;margin:0 0 3.5cqw;padding:2.5cqw 1cqw;border-top:1px solid rgba(124,86,44,.22);border-bottom:1px solid rgba(124,86,44,.22)}
+#rally .rally-stats div{display:flex;flex-direction:column;gap:.8cqw}
+#rally .rally-stats span{font:800 2.5cqw/1 var(--ui-font);color:#75522f}
+#rally .rally-stats b{font:900 4.4cqw/1 var(--ui-font);color:#3a200d;font-variant-numeric:tabular-nums}
+#rally .rally-btns{display:grid;grid-template-columns:1fr 1fr;gap:2.5cqw}
+#rally button{background:url(../art/flow_campaign/blue.png) center/100% 100%;font:900 3.4cqw/1 var(--ui-font);padding:3cqw 2cqw;color:#fff6dc;text-shadow:0 1px 2px #10203a;display:inline-flex;align-items:center;justify-content:center}
+#rally #retry{background-image:url(../art/flow_campaign/jade.png)}
+</style>
+
+<main>
+  <!-- SCENE 1: INTEREST CARD FIRST BATTLE (DUAL-BRIDGE) -->
+  <section id="battle-stage">
+    <canvas id="battle-canvas" width="780" height="1386"></canvas>
+    <div id="district" hidden></div>
+    <div id="rally" hidden><section>
+      <div class="rally-ribbon">防线失守 · 战报结算</div>
+      <p>整军再战，可调整兵种克制与出牌节奏</p>
+      <div class="rally-stats">
+        <div><span>歼敌人数</span><b id="rKilled">0</b></div>
+        <div><span>作战耗时</span><b id="rTime">0s</b></div>
+        <div><span>出战兵力</span><b id="rDeployed">0</b></div>
+      </div>
+      <div class="rally-btns"><button id="leave">返回地图</button><button id="retry">重新集结</button></div>
+    </section></div>
+    <header id="clock">01:30</header>
+    <button class="top-btn" id="btn-demo-win" title="演示通关领五卡与大陆拉远">通关演示</button>
+    <div class="wave-alert" id="wave-alert"></div>
+    <output></output>
+    <footer>
+      <aside id="medal" role="button" tabindex="0" aria-label="军令槽，点击切换兵种卡色阶">
+        <img id="bar-empty" src="command/royal_bar_empty.png" alt="">
+        <img id="bar-full" src="command/royal_bar_fill.png" alt="">
+        <span>10/20</span>
+      </aside>
+      <nav></nav>
+    </footer>
+  </section>
+
+  <!-- PURE HAND-DRAWN VICTORY REWARD OVERLAY (REUSABLE FOR ANY CARD DROPS!) -->
+  <section id="reward-overlay">
+    <div class="chest-rays"></div>
+    <div class="confetti" id="confetti"></div>
+    <img class="victory-crest" src="command/victory_banner.png?v=halo" alt="战斗胜利" draggable="false">
+    <div class="reward-fan" id="reward-fan"></div>
+    <div class="chest-wrap">
+      <img src="command/chest_pedestal.png?v=halo" alt="胜利宝箱" draggable="false">
+    </div>
+    <button class="btn-claim-img" id="btn-to-map">
+      <img src="command/btn_royal_blue.png?v=halo" alt="" draggable="false">
+      <span>领取奖励</span>
+    </button>
+  </section>
+
+  <!-- SCENE 2: ZOOM-OUT B+C CONTINENT MAP (BATTLEFIELD IS JUST ONE CORNER!) -->
+  <section id="continent-stage">
+    <canvas id="map-canvas" width="540" height="960"></canvas>
+    <div class="map-top">
+      <div class="map-title">小小远征团 · 翡翠海岛大陆</div>
+      <button class="map-pill" id="btn-open-cards">五卡图鉴</button>
+    </div>
+
+    <button class="map-node blue" style="left:23%;top:74%" data-city="bridge">双桥前哨 ✓<small>刚攻克 · 蓝军出发点</small></button>
+    <button class="map-node active-target" style="left:44%;top:53%" data-city="snow">霜铁雪山要塞<small>解锁 重甲骑士卡</small></button>
+    <button class="map-node" style="left:72%;top:64%" data-city="goblin">翠影哥布林寨<small>解锁 刺客卡</small></button>
+    <button class="map-node" style="left:58%;top:28%" data-city="undead">灰烬亡灵墓原<small>掉落 蓝卡升阶徽记</small></button>
+
+    <div class="map-dock">
+      <h4 id="map-dock-title">刚才的双桥战场，只是这片大陆的西南一角！</h4>
+      <p id="map-dock-desc">点击大陆上的敌方要塞，派遣 3 人精模远征小队沿道路行军，抵达后即可拉近切入该地区专属战场。</p>
+      <div class="cta-row">
+        <button class="btn-wood" id="btn-back-battle">拉近进入战场</button>
+        <button class="btn-gold" id="btn-full-campaign">进入完整 40 城征服沙盘 →</button>
+      </div>
+    </div>
+  </section>
+
+  <dialog>
+    <div>兵种品质试装（低饱和纯色卡背）</div>
+    <div id="list"></div>
+    <button onclick="this.parentNode.close()">返回战场</button>
+  </dialog>
+</main>
+
+<script src="night-roster.js"></script>
+<script src="frontier.js"></script>
+<script>
+const $=s=>document.querySelector(s),stage=$('#battle-stage'),msg=$('output')
+const urlP=new URLSearchParams(location.search)
+const isCampaign=urlP.get('mode')==='campaign'
+const campCityName=urlP.get('city')||''
+const jobs=['剑士','枪兵','弓手','骑兵','法师','重甲骑士','火枪手','影刃刺客','圣光牧师']
+const cost=[3,4,4,6,6,7,5,5,5]
+const count=[9,9,9,5,6,6,7,6,5],cd=[2.4,2.8,3.2,4.2,4.4,4.8,3.8,3.6,3.8]
+const BUST_SPEC=[
+  null,null,null,null,null,
+  {src:'../art/continent_v2/roster.jpg',size:'300% 300%',pos:'100% 50%'},
+  {src:'../art/continent_v2/roster.jpg',size:'300% 300%',pos:'0% 100%'},
+  {src:'../art/continent_v2/assassin.jpg',size:'cover',pos:'center 18%'},
+  {src:'../art/continent_v2/roster.jpg',size:'300% 300%',pos:'100% 100%'},
+]
+// Campaign mode: 9-class Expedition Army draw pile (Clash-style 4-card hand + Next preview + Militia finale!)
+const rawSquads=(urlP.get('squads')||'3,2,2,1,1,0,0,0,0').split(',').map(v=>Math.max(0,parseInt(v,10)||0))
+const squadPool=isCampaign
+  ? jobs.map((_,i)=>rawSquads[i]||0)
+  : [99,99,99,99,99,0,0,0,0]
+const rawOrder=(urlP.get('order')||'0,1,2,3,4,5,6,7,8').split(',').map(v=>parseInt(v,10)).filter(v=>v>=0&&v<jobs.length)
+const deckOrder=[...new Set([...rawOrder,...jobs.map((_,i)=>i)])]
+const initialPool=[...squadPool]
+const until=[0,0,0,0,0]
+let mana=10,last=0,pick=-1,drag=null,over=null
+let drawPile=[],hand=[null,null,null,null,null],militiaDealt=false,usedMilitia=false
+function buildDrawPile(pool){
+  const deck=[]
+  for(let j=0;j<pool.length;j++){
+    for(let c=0;c<pool[j];c++)deck.push({job:j,militia:false})
+  }
+  // Fisher-Yates random shuffle for genuine card-game excitement!
+  for(let i=deck.length-1;i>0;i--){
+    const r=Math.floor(Math.random()*(i+1))
+    ;[deck[i],deck[r]]=[deck[r],deck[i]]
+  }
+  return deck
+}
+function initCampaignDeck(){
+  drawPile=buildDrawPile(initialPool)
+  hand=[null,null,null,null,null]
+  militiaDealt=false;usedMilitia=false
+  for(let i=0;i<5;i++)hand[i]=drawPile.shift()||null
+  if(hand.every(c=>!c))dealMilitiaFinale()
+}
+function dealMilitiaFinale(){
+  if(militiaDealt)return
+  militiaDealt=true;usedMilitia=true
+  for(let i=0;i<4;i++)hand[i]={job:0,militia:true}
+  hand[4]=null
+  if(typeof window.showWaveAlert==='function')window.showWaveAlert('牌库已空 · 紧急征召轻装义勇民兵（战利品 -20%）')
+}
+function cardMeta(c){
+  if(!c)return null
+  return c.militia
+    ? {job:0,name:'义勇民兵',cost:2,count:5,cd:2.2,militia:true}
+    : {job:c.job,name:jobs[c.job],cost:cost[c.job],count:count[c.job],cd:cd[c.job],militia:false}
+}
+function portraitHtml(job,name){
+  const b=BUST_SPEC[job]
+  if(b)return `<span class="bust-portrait" style="background-image:url('${b.src}');background-size:${b.size};background-position:${b.pos}"></span>`
+  return `<img class="portrait" src="command/hero${job}.png?v=qc1" alt="${name}" draggable="false">`
+}
+const isDefenseBattle=urlP.get('defense')==='1'
+const BIOME_SCENES={
+  bridge:  {name:'圣辉双桥',bg:'command/bridge.jpg',lanes:['左路进攻','右路进攻'],weathers:['sunny','dusk','rain']},
+  defense: {name:'守城防线',bg:'command/bg_defense_red.jpg',lanes:['左路进攻','右路进攻'],weathers:['sunny','dusk','rain','mist']},
+  goblin:  {name:'翠影密林',bg:'command/bg_goblin_forest.jpg',lanes:['左路进攻','右路进攻'],weathers:['sunny','rain','mist']},
+  red:     {name:'赤焰峡谷',bg:'command/bg_red_canyon.jpg',lanes:['左路进攻','右路进攻'],weathers:['sunny','dusk','mist']},
+  undead:  {name:'灰烬荒原',bg:'command/bg_undead_ash.jpg',lanes:['左路进攻','右路进攻'],weathers:['dusk','mist','rain']},
+  shadow:  {name:'霜雪冰原',bg:'command/bg_shadow_frost.jpg',lanes:['左路进攻','右路进攻'],weathers:['snow','mist','dusk']},
+  harbor:  {name:'圣辉港湾',bg:'command/bg_coastal_harbor.jpg',lanes:['左路进攻','右路进攻'],weathers:['sunny','rain','dusk']},
+}
+const WEATHER_META={
+  sunny:{label:'晴朗',filter:'none'},
+  dusk: {label:'黄昏',filter:'sepia(.24) saturate(1.12) brightness(.95)'},
+  rain: {label:'细雨',filter:'brightness(.86) saturate(.84) contrast(1.04)'},
+  snow: {label:'飞雪',filter:'brightness(1.04) saturate(.82) hue-rotate(6deg)'},
+  mist: {label:'薄雾',filter:'brightness(.92) saturate(.78) contrast(.94)'},
+}
+function pickBattleBiome(){
+  if(isDefenseBattle)return 'defense'
+  const ef=urlP.get('enemyFaction')||'red'
+  const reg=Number(urlP.get('region')||0)
+  if(ef==='goblin')return 'goblin'
+  if(ef==='red')return 'red'
+  if(ef==='undead')return 'undead'
+  if(ef==='shadow')return 'shadow'
+  return reg%2===1?'harbor':'bridge'
+}
+window._battleBiomeKey=isCampaign?pickBattleBiome():'bridge'
+const activeScene=BIOME_SCENES[window._battleBiomeKey]||BIOME_SCENES.bridge
+const chosenWeather=(()=>{
+  const w=urlP.get('weather')
+  if(w&&w!=='random'&&WEATHER_META[w])return w
+  const pool=activeScene.weathers
+  return pool[Math.floor(Math.random()*pool.length)]
+})()
+window._battleWeather=chosenWeather
+if(isCampaign){
+  document.body.classList.add('campaign')
+  const wMeta=WEATHER_META[chosenWeather]||WEATHER_META.sunny
+  const district=$('#district')
+  district.hidden=false
+  district.textContent=(isDefenseBattle?'守城 · ':'')+activeScene.name+' · '+wMeta.label
+  $('#battle-canvas').style.filter=wMeta.filter
+  const ef=urlP.get('enemyFaction')||'red'
+  const bgSrc=isDefenseBattle
+    ? ({red:'command/bg_defense_red.jpg',goblin:'command/bg_defense_goblin.jpg',undead:'command/bg_defense_undead.jpg',shadow:'command/bg_defense_shadow.jpg'}[ef]||'command/bg_defense_red.jpg')
+    : activeScene.bg
+  const probe=new Image()
+  probe.onload=()=>{$('#battle-canvas').style.backgroundImage=`url(${bgSrc})`}
+  probe.src=bgSrc
+  $('#medal').removeAttribute('role');$('#medal').removeAttribute('tabindex')
+  $('#medal').setAttribute('aria-label','军令')
+  $('#retry').onclick=()=>{
+    $('#rally').hidden=true
+    clearTimeout(waveAlertTimer); $('#wave-alert').classList.remove('show')
+    mana=10;until.fill(0);initCampaignDeck();renderDeckSlots();reset();window.resetBattle()
+  }
+  $("#leave").onclick=()=>window.parent===window ? location.assign("./map-25d.html") : window.parent.postMessage({type:'campaign-battle-end',won:false,isDefense:isDefenseBattle},location.origin)
+  const lvs=(urlP.get('lvs')||'1,1,1,1,1,1,1,1,1').split(',').map(v=>Math.max(1,parseInt(v,10)||1))
+  window._campRanks={}; jobs.forEach((nm,i)=>window._campRanks[nm]=Math.min(5,(lvs[i]||1)-1))
+  initCampaignDeck()
+}
+const colors=['白','绿','蓝','紫','橙','红']
+const gradeBg=['#fffaf0','#bfd7b8','#aecce3','#c9bada','#f1c390','#dfa39c']
+const all=[...jobs,'重甲骑士','火枪手','刺客','牧师']
+const key='expedition.cardRanks.v1'
+let ranks={}
+try{ranks=JSON.parse(localStorage.getItem(key))||{}}catch{}
+const rank=name=>isCampaign?(window._campRanks?.[name]||0):(colors[ranks[name]]?ranks[name]:0)
+
+function upgradeList(){
+  $('#list').replaceChildren(...all.map(name=>{
+    const b=document.createElement('button'),n=rank(name),next=(n+1)%6
+    b.innerHTML='<span><i class="swatch" style="background:'+gradeBg[n]+'"></i>'+name+'</span><strong>'+colors[n]+' → '+colors[next]+'</strong>'
+    b.onclick=()=>{
+      ranks[name]=next
+      try{localStorage.setItem(key,JSON.stringify(ranks))}catch{}
+      paint();upgradeList()
+    }
+    return b
+  }))
+}
+$('#medal').onclick=()=>{if(isCampaign)return;reset();upgradeList();$('dialog').showModal()}
+$('#medal').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.currentTarget.click()}}
+
+function paint(){
+  cards.forEach((b,idx)=>{
+    const m=isCampaign?cardMeta(hand[idx]):{job:idx,name:jobs[idx],cost:cost[idx],count:count[idx]}
+    if(!m)return
+    const n=m.militia?0:rank(m.name)
+    b.style.setProperty('--grade',gradeBg[n])
+    b.style.setProperty('--grade-img',`url(command/bg_grade_${n}.jpg)`)
+    b.setAttribute('aria-label',m.name+' '+m.cost+'军令 '+m.count+'人')
+  })
+  document.querySelectorAll('.rcard').forEach((el,k)=>{
+    el.style.setProperty('--grade',gradeBg[rank(jobs[k])])
+  })
+}
+
+const sites=(activeScene?.lanes||['左路进攻','右路进攻']).map(name=>{
+  const b=document.createElement('button');b.className='site';b.innerHTML='<span>'+name+'</span>'
+  b.onclick=()=>deploy(b);stage.append(b);return b
+})
+
+function hover(b){
+  over=b;sites.forEach(s=>s.classList.toggle('over',s===b))
+  if(pick>=0){
+    const m=isCampaign?cardMeta(hand[pick]):{name:jobs[pick],cost:cost[pick],count:count[pick]}
+    if(m)msg.textContent=m.name+' ×'+m.count+'　'+(b?b.textContent:'点选左路或右路')+'　耗 '+m.cost+' 军令'
+  }
+}
+function reset(){pick=-1;drag=null;hover(null);msg.textContent=''}
+function deploy(b){
+  const slot=pick;if(slot<0)return
+  const m=isCampaign?cardMeta(hand[slot]):{job:slot,name:jobs[slot],cost:cost[slot],count:count[slot],cd:cd[slot],militia:false}
+  if(!m||mana<m.cost||until[slot]>performance.now())return reset()
+  const laneIdx=sites.indexOf(b)
+  if(typeof squad==='function')squad(0,laneIdx,m.job,m.count,elapsed,!!m.militia)
+  mana-=m.cost
+  if(isCampaign){
+    hand[slot]=drawPile.shift()||null
+    until[slot]=performance.now()+900
+    if(!hand.some(Boolean)&&drawPile.length===0&&!militiaDealt){
+      dealMilitiaFinale()
+      until.fill(0)
+    }
+    renderDeckSlots(slot)
+  }else{
+    until[slot]=performance.now()+1000*m.cd
+  }
+  reset()
+  const bar=$('#medal');bar.classList.remove('spend');void bar.offsetWidth;bar.classList.add('spend')
+  const label=document.createElement('output')
+  label.textContent=b.textContent+' · '+m.name+' ×'+m.count
+  label.className='sent';label.style.left=laneIdx?'73%':'27%'
+  stage.append(label)
+  label.animate([{opacity:0,translate:'-50% 15px'},{opacity:1,offset:.2},{opacity:1,offset:.75},{opacity:0,translate:'-50% -20px'}],{duration:1200}).onfinish=()=>label.remove()
+}
+
+let nextSlotEl=null
+function renderDeckSlots(popIdx=-1){
+  if(!isCampaign)return
+  cards.forEach((b,idx)=>{
+    const m=cardMeta(hand[idx])
+    b.classList.toggle('empty-slot',!m)
+    b.classList.toggle('militia-card',!!m?.militia)
+    if(!m){
+      b.dataset.job=0
+      b.querySelector('.win').innerHTML=''
+      b.querySelector('b').textContent='-'
+      b.querySelector('em').textContent='已出空'
+      return
+    }
+    b.dataset.job=m.job
+    const n=m.militia?0:rank(m.name)
+    b.style.setProperty('--grade',gradeBg[n])
+    b.style.setProperty('--grade-img',`url(command/bg_grade_${n}.jpg)`)
+    b.querySelector('.win').innerHTML=portraitHtml(m.job,m.name)
+    b.querySelector('b').textContent=m.cost
+    b.querySelector('em').textContent=m.name
+    if(idx===popIdx){
+      b.classList.remove('draw-pop');void b.offsetWidth;b.classList.add('draw-pop')
+    }
+  })
+  if(nextSlotEl){
+    const nm=cardMeta(drawPile[0])
+    const prevEl=nextSlotEl.querySelector('.next-preview')
+    const cntEl=nextSlotEl.querySelector('.next-count')
+    if(nm){
+      prevEl.classList.remove('is-empty')
+      prevEl.dataset.job=nm.job
+      const n=rank(nm.name)
+      prevEl.style.setProperty('--grade-img',`url(command/bg_grade_${n}.jpg)`)
+      prevEl.querySelector('.win').innerHTML=portraitHtml(nm.job,nm.name)
+      prevEl.querySelector('em').textContent=nm.name
+      cntEl.textContent=`牌库 ${drawPile.length}`
+    }else{
+      prevEl.classList.add('is-empty')
+      prevEl.querySelector('.win').innerHTML=militiaDealt?'':portraitHtml(0,'义勇民兵')
+      prevEl.querySelector('em').textContent=militiaDealt?'已打空':'义勇兵'
+      cntEl.textContent=militiaDealt?'最终波':'牌库 0'
+    }
+  }
+}
+
+const slotCount=5
+const cards=Array.from({length:slotCount},(_,idx)=>{
+  const b=document.createElement('button')
+  b.className='card'
+  b.dataset.job=idx
+  const name=jobs[idx]
+  b.innerHTML=`<span class="win">${portraitHtml(idx,name)}</span><img class="frame" src="command/card_frame_clean.png?v=halo" alt="" draggable="false"><b>${cost[idx]}</b><em>${name}</em><span class="cd-mask"></span><u></u>`
+  $('nav').append(b)
+  b.onpointerdown=e=>{
+    if(!e.isPrimary)return
+    const m=isCampaign?cardMeta(hand[idx]):{job:idx,name:jobs[idx],cost:cost[idx]}
+    if(!m){reset();msg.textContent='该槽位已出空';return}
+    if(mana<m.cost||until[idx]>performance.now()){reset();msg.textContent=mana<m.cost?`军令不足（需 ${m.cost} 令）`:'卡牌就绪中';return}
+    b.setPointerCapture(e.pointerId);drag=e;pick=idx;b.classList.add('selected');hover(null)
+  }
+  b.onpointermove=e=>{if(drag?.pointerId===e.pointerId)hover(document.elementFromPoint(e.clientX,e.clientY)?.closest('.site'))}
+  b.onpointerup=e=>{
+    if(drag?.pointerId!==e.pointerId)return
+    const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.site')
+    if(target)deploy(target)
+    else if(Math.hypot(e.clientX-drag.clientX,e.clientY-drag.clientY)>10)reset()
+    drag=null
+  }
+  b.onpointercancel=reset
+  return b
+})
+if(isCampaign){
+  nextSlotEl=document.createElement('div')
+  nextSlotEl.className='next-slot'
+  nextSlotEl.innerHTML=`<div class="next-tag">下一张</div><div class="next-preview"><span class="win"></span><img class="frame" src="command/card_frame_clean.png?v=halo" alt="" draggable="false"><em></em></div><div class="next-count">牌库 0</div>`
+  $('nav').append(nextSlotEl)
+  renderDeckSlots()
+}else{
+  paint()
+}
+stage.onclick=e=>{if(!e.target.closest('button,aside'))reset()}
+
+/* === REUSABLE HAND-DRAWN VICTORY REWARD FAN (DATA-DRIVEN FOR ANY CARD DROPS!) === */
+function buildConfetti(){
+  const box=$('#confetti')
+  if(box.childElementCount)return
+  const cols=['#ffd966','#fff2b2','#4d94ff','#ff9b42','#f2e2b8']
+  for(let i=0;i<18;i++){
+    const el=document.createElement('i')
+    el.style.left=(5+Math.random()*90).toFixed(1)+'%'
+    el.style.background=cols[i%cols.length]
+    el.style.setProperty('--dur',(2.8+Math.random()*2.2).toFixed(2)+'s')
+    el.style.setProperty('--d',(-Math.random()*3.5).toFixed(2)+'s')
+    box.append(el)
+  }
+}
+
+// Reusable renderer: pass ANY array of { name, qty, art } to reuse the exact hand-drawn gold frame!
+function renderRewardFan(items){
+  const fan=$('#reward-fan')
+  const n=items.length
+  fan.replaceChildren(...items.map((item,i)=>{
+    const mid=(n-1)/2
+    const off=i-mid
+    const rot=(off*4.8).toFixed(1)+'deg'
+    const ty=(Math.abs(off)*Math.abs(off)*1.35).toFixed(2)+'cqw'
+    const slot=document.createElement('div')
+    slot.className='fan-slot popped'
+    slot.style.setProperty('--rot',rot)
+    slot.style.setProperty('--ty',ty)
+    slot.style.setProperty('--delay',(i*0.09).toFixed(2)+'s')
+    slot.style.setProperty('--float-delay',(-i*0.38).toFixed(2)+'s')
+    const bust=item.job>=5?BUST_SPEC[item.job]:null
+    const artHtml=bust
+      ? `<div class="bust-portrait" style="background-image:url('${bust.src}');background-size:${bust.size};background-position:${bust.pos}"></div>`
+      : `<div class="unit-art" style="background-image:url(${item.art})"></div>`
+    slot.innerHTML=`<div class="fan-card" data-job="${item.job??i}">
+      <div class="unit-win" style="--grade-img:url(command/bg_grade_${rank(item.name)}.jpg)">${artHtml}</div>
+      <img class="frame" src="command/reward_card_frame.png?v=halo" alt="" draggable="false">
+      <div class="unit-name">${item.name}</div>
+      <div class="unit-qty">×${item.qty}</div>
+    </div>`
+    slot.onclick=()=>{
+      const was=slot.classList.contains('focused')
+      fan.querySelectorAll('.fan-slot').forEach(s=>s.classList.remove('focused'))
+      if(!was)slot.classList.add('focused')
+    }
+    return slot
+  }))
+}
+
+function openRewardModal(customRewards){
+  if(window.setBattlePaused)window.setBattlePaused(true)
+  buildConfetti()
+  // Only drop Blue Kingdom base 5 cards in standalone Interest-Card first battle (zero blank cards!)
+  const rewards=customRewards||jobs.slice(0,5).map((name,k)=>({job:k,name,qty:1,art:`command/hero${k}.png?v=qc1`}))
+  renderRewardFan(rewards)
+  $('#reward-overlay').classList.add('show')
+}
+function animateCount(el,target,suffix=''){
+  if(!el)return
+  const t0=performance.now(),dur=620
+  const step=now=>{
+    const p=Math.min(1,(now-t0)/dur)
+    const eased=1-Math.pow(1-p,3)
+    el.textContent=Math.round(target*eased)+suffix
+    if(p<1)requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
+}
+window.openRewardModal=openRewardModal
+window.onBattleEnd=(won)=>{
+  const stats=window.getBattleStats?window.getBattleStats():{killed:0,elapsed:0,deployed:0,survivorPct:75}
+  if(isCampaign && (!won || window.parent!==window)){
+    if(!won){
+      reset()
+      $('#rally').hidden=false
+      animateCount($('#rKilled'),stats.killed)
+      animateCount($('#rTime'),stats.elapsed,'s')
+      animateCount($('#rDeployed'),stats.deployed)
+      return
+    }
+    window.parent.postMessage({type:'campaign-battle-end',won:true,survivorRatio:window.getBlueSurvivorRatio(),usedMilitia,isDefense:isDefenseBattle,stats},location.origin)
+    return
+  }
+  if(won===false){
+    reset()
+    $('#rally').hidden=false
+    animateCount($('#rKilled'),stats.killed)
+    animateCount($('#rTime'),stats.elapsed,'s')
+    animateCount($('#rDeployed'),stats.deployed)
+    return
+  }
+  openRewardModal()
+}
+$('#btn-demo-win').onclick=()=>window.forceVictoryDemo&&window.forceVictoryDemo()
+
+/* === SCENE 2: ZOOM-OUT TO B+C CONTINENT MAP WITH 3-SOLDIER GODOT MARCHING SQUAD === */
+const mapCanvas=$('#map-canvas'),mapCtx=mapCanvas.getContext('2d')
+const cityCoords={
+  bridge:{x:124,y:710,name:'双桥前哨',desc:'蓝国西南桥头堡（你刚刚攻克的战场），可由此向内陆各大阵营推进。'},
+  snow:{x:238,y:508,name:'霜铁雪山要塞',desc:'暗影与红方联合镇守的雪山关隘，攻克后解锁高阶【重甲骑士】卡！'},
+  goblin:{x:388,y:614,name:'翠影哥布林寨',desc:'密林木寨地形，箭矢伤害降低 35%，攻克后解锁【刺客】卡！'},
+  undead:{x:314,y:268,name:'灰烬亡灵墓原',desc:'远古焦土战场，攻克后掉落升阶徽记，可将初始五卡晋升为蓝卡！'},
+}
+let squadPos={x:124,y:710},squadTarget={x:124,y:710},squadMarching=false,selectedCity='snow'
+
+function drawContinentOverlay(t){
+  if(!$('#continent-stage').classList.contains('show'))return
+  mapCtx.clearRect(0,0,540,960)
+
+  // Dashed expedition roads connecting Dual-Bridge Outpost to neighboring cities
+  mapCtx.save()
+  mapCtx.setLineDash([7,6])
+  mapCtx.strokeStyle='rgba(255,235,168,0.82)'
+  mapCtx.lineWidth=3
+  for(const cid of ['snow','goblin']){
+    mapCtx.beginPath();mapCtx.moveTo(cityCoords.bridge.x,cityCoords.bridge.y)
+    mapCtx.lineTo(cityCoords[cid].x,cityCoords[cid].y);mapCtx.stroke()
+  }
+  mapCtx.beginPath();mapCtx.moveTo(cityCoords.snow.x,cityCoords.snow.y)
+  mapCtx.lineTo(cityCoords.undead.x,cityCoords.undead.y);mapCtx.stroke()
+  mapCtx.restore()
+
+  // Pulsing blue capture ring on Dual-Bridge Outpost
+  const pulse=0.5+0.5*Math.sin(t/300)
+  mapCtx.strokeStyle=`rgba(92,190,255,${(0.45+pulse*0.45).toFixed(2)})`
+  mapCtx.lineWidth=3
+  mapCtx.beginPath();mapCtx.arc(cityCoords.bridge.x,cityCoords.bridge.y,18+pulse*7,0,Math.PI*2);mapCtx.stroke()
+
+  // Step 3-soldier Godot marching squad smoothly along road
+  const dx=squadTarget.x-squadPos.x,dy=squadTarget.y-squadPos.y,dist=Math.hypot(dx,dy)
+  if(dist>2.5){
+    squadMarching=true
+    squadPos.x+=dx/dist*2.2;squadPos.y+=dy/dist*2.2
+  }else{
+    squadMarching=false
+  }
+
+  // Draw 3 real Godot baked soldiers (Swordsman + Spearman + Archer) in Total-War marching formation!
+  if(window.GODOT_SHEETS){
+    const trio=[0,1,2],offsets=[[-14,8],[0,-6],[14,8]]
+    const row=squadMarching?1:0
+    const col=Math.floor(t/95)%8
+    const face=(dx<-1)?-1:1
+    for(let i=0;i<3;i++){
+      const im=window.GODOT_SHEETS[0][trio[i]]
+      if(!im||!im.naturalWidth)continue
+      const sx=squadPos.x+offsets[i][0],sy=squadPos.y+offsets[i][1]
+      mapCtx.fillStyle='rgba(0,0,0,0.35)'
+      mapCtx.beginPath();mapCtx.ellipse(sx,sy,11,4,0,0,Math.PI*2);mapCtx.fill()
+      mapCtx.save();mapCtx.translate(sx,sy);if(face<0)mapCtx.scale(-1,1)
+      mapCtx.drawImage(im,160*col,160*row,160,160,-22,-40,44,44)
+      mapCtx.restore()
+    }
+  }
+}
+
+
+$('#btn-open-cards').onclick=()=>openRewardModal(true,null)
+$('#btn-back-battle').onclick=()=>{
+  $('#continent-stage').classList.remove('show')
+  stage.classList.remove('zoomed-out')
+  mana=10;until.fill(0)
+  if(window.resetBattle)window.resetBattle()
+}
+
+
+document.querySelectorAll('.map-node').forEach(btn=>{
+  btn.onclick=()=>{
+    const cid=btn.dataset.city
+    selectedCity=cid
+    const info=cityCoords[cid]
+    document.querySelectorAll('.map-node').forEach(n=>n.classList.toggle('active-target',n===btn))
+    squadTarget={x:info.x,y:info.y}
+    $('#map-dock-title').textContent='目标：'+info.name
+    $('#map-dock-desc').textContent=info.desc
+  }
+})
+
+let waveAlertTimer=null
+window.showWaveAlert=(text)=>{
+  const el=$('#wave-alert')
+  if(!el)return
+  el.textContent=text
+  el.classList.add('show')
+  clearTimeout(waveAlertTimer)
+  waveAlertTimer=setTimeout(()=>el.classList.remove('show'),3400)
+}
+function tick(t){
+  const dt=(t-(last||t))/1000;last=t
+  if($('#rally').hidden&&!$('#reward-overlay').classList.contains('show')&&!$('#continent-stage').classList.contains('show')){
+    mana=Math.min(20,mana+dt*1.35*(window.manaRateMult||1.0))
+  }
+  const barRatio=mana/20
+  const pct=barRatio<=0.5?(12.6+(barRatio/0.5)*29.5):(58.1+((barRatio-0.5)/0.5)*29.4)
+  $('#bar-full').style.clipPath='inset(0 '+(100-pct)+'% 0 0)'
+  $('aside span').textContent=Math.floor(mana)+'/20'
+
+  const rem=isCampaign?Math.floor(window.elapsed||0):Math.max(0,90-Math.floor((window.elapsed||0)))
+  $('#clock').textContent=String(Math.floor(rem/60)).padStart(2,'0')+':'+String(rem%60).padStart(2,'0')
+
+  cards.forEach((b,idx)=>{
+    const m=isCampaign?cardMeta(hand[idx]):{cost:cost[idx],cd:cd[idx]}
+    const remMs=Math.max(0,until[idx]-t)
+    const cooling=remMs>0
+    const empty=!m
+    const wasCooling=b.classList.contains('cooling')
+    b.classList.toggle('cooling',cooling)
+    b.classList.toggle('nomana',empty||(!cooling&&mana<m.cost))
+    b.classList.toggle('selected',pick===idx)
+    const maxCd=isCampaign?900:(m?m.cd*1000:1000)
+    const ratio=cooling?(remMs/maxCd):0
+    b.querySelector('.cd-mask').style.height=(ratio*90).toFixed(1)+'%'
+    b.querySelector('u').textContent=empty?'':(cooling?Math.ceil(remMs/1000)+'s':'')
+    if(wasCooling&&!cooling){
+      b.classList.remove('ready-pop');void b.offsetWidth;b.classList.add('ready-pop')
+    }
+  })
+  if(pick>=0)hover(over)
+
+  drawContinentOverlay(t)
+  requestAnimationFrame(tick)
+}
+requestAnimationFrame(tick)
+</script>
+<script src="bridge.js?v=17"></script>
+<script type="module">
+import { triggerCavalryNavigate, playCavalryRevealIfPending } from '../cavalry_transition.js'
+const mainStage = document.querySelector('main')
+playCavalryRevealIfPending({ hostEl: mainStage })
+function returnToMap(){
+  if(window.parent && window.parent!==window){
+    const surv = window.getBlueSurvivorRatio ? window.getBlueSurvivorRatio() : 0.72
+    window.parent.postMessage({type:'campaign-battle-end',won:true,survivorRatio:surv},'*')
+    return
+  }
+  if(document.referrer && new URL(document.referrer).pathname===new URL('../continent.html',location.href).pathname && new URL(document.referrer).origin===location.origin){
+    history.back()
+  }else triggerCavalryNavigate('../continent.html')
+}
+document.getElementById('btn-to-map').onclick=returnToMap
+document.getElementById('btn-full-campaign').onclick=returnToMap
+</script>
+</html>

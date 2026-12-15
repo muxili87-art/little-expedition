@@ -1,0 +1,16 @@
+Music Credits (Commercial-Use Allowed — Creative Commons: By Attribution 4.0)
+
+All 10 MP3 tracks in this folder are composed by Kevin MacLeod (incompetech.com):
+- 01_crusade.mp3: "Crusade"
+- 02_five_armies.mp3: "Five Armies"
+- 03_lord_of_the_land.mp3: "Lord of the Land"
+- 04_clash_defiant.mp3: "Clash Defiant"
+- 05_master_of_the_feast.mp3: "Master of the Feast"
+- 06_volatile_reaction.mp3: "Volatile Reaction"
+- 07_minstrel_guild.mp3: "Minstrel Guild"
+- 08_movement_proposition.mp3: "Movement Proposition"
+- 09_firesong.mp3: "Firesong"
+- 10_folk_round.mp3: "Folk Round"
+
+License: Creative Commons: By Attribution 4.0 (http://creativecommons.org/licenses/by/4.0/)
+Commercial use is explicitly permitted with attribution in the game credits.
