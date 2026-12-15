@@ -109,7 +109,7 @@ output:empty{display:none}
 .chest-wrap img{display:block;width:100%;height:auto;filter:drop-shadow(0 8px 16px #0009);animation:chestBreathe 2.8s ease-in-out infinite}
 @keyframes chestBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
 
-.btn-claim-img{position:relative;z-index:4;width:58cqw;aspect-ratio:898/441;display:grid;place-items:center;cursor:pointer;filter:drop-shadow(0 6px 12px #0009);transition:transform .14s}
+.btn-claim-img{position:relative;z-index:30;pointer-events:auto;width:58cqw;aspect-ratio:898/441;display:grid;place-items:center;cursor:pointer;filter:drop-shadow(0 6px 12px #0009);transition:transform .14s}
 .btn-claim-img:hover{transform:scale(1.04)}
 .btn-claim-img:active{transform:scale(.95)}
 .btn-claim-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
@@ -773,19 +773,34 @@ requestAnimationFrame(tick)
 </script>
 <script src="bridge.js?v=17"></script>
 <script type="module">
-import { triggerCavalryNavigate, playCavalryRevealIfPending } from '../cavalry_transition.js'
+import { playCavalryCurtainWipe } from './cavalry_wipe.js'
 const mainStage = document.querySelector('main')
-playCavalryRevealIfPending({ hostEl: mainStage })
+let navigatingToMap = false
 function returnToMap(){
+  if(navigatingToMap) return
+  navigatingToMap = true
   if(window.parent && window.parent!==window){
     const surv = window.getBlueSurvivorRatio ? window.getBlueSurvivorRatio() : 0.72
     window.parent.postMessage({type:'campaign-battle-end',won:true,survivorRatio:surv},'*')
     return
   }
   try { localStorage.setItem('little_expedition_intro_done', '1') } catch {}
-  triggerCavalryNavigate('./map-25d.html')
+  try {
+    playCavalryCurtainWipe({
+      container: mainStage || document.body,
+      spriteUrl: './command/godot/cavalry_blue.png',
+      dustSheetUrl: '../art/vfx/vfx_cavalry_dust_4x4.png',
+      nextIframeUrl: './map-25d.html',
+      durationMs: 1650,
+      onComplete: () => { location.replace('./map-25d.html') }
+    }).catch(() => { location.replace('./map-25d.html') })
+  } catch {
+    location.replace('./map-25d.html')
+  }
 }
-document.getElementById('btn-to-map').onclick=returnToMap
-document.getElementById('btn-full-campaign').onclick=returnToMap
+const claimBtn = document.getElementById('btn-to-map')
+if(claimBtn) claimBtn.addEventListener('click', returnToMap)
+const fullBtn = document.getElementById('btn-full-campaign')
+if(fullBtn) fullBtn.addEventListener('click', returnToMap)
 </script>
 </html>
