@@ -782,9 +782,8 @@ function returnToMap(){
     window.parent.postMessage({type:'campaign-battle-end',won:true,survivorRatio:surv},'*')
     return
   }
-  if(document.referrer && new URL(document.referrer).pathname===new URL('../continent.html',location.href).pathname && new URL(document.referrer).origin===location.origin){
-    history.back()
-  }else triggerCavalryNavigate('../continent.html')
+  try { localStorage.setItem('little_expedition_intro_done', '1') } catch {}
+  triggerCavalryNavigate('./map-25d.html')
 }
 document.getElementById('btn-to-map').onclick=returnToMap
 document.getElementById('btn-full-campaign').onclick=returnToMap
